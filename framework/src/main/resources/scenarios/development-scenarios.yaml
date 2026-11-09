@@ -1,0 +1,53 @@
+scenarios:
+  - id: DEV-ORANGEHRM-REGISTRY-001
+    application: ORANGE_HRM
+    datasetGroup: DEVELOPMENT
+    failureCategory: LOCATOR_DRIFT
+    title: Development-only OrangeHRM registry example
+    preconditions:
+      - OrangeHRM baseline is available
+    intendedAction:
+      container: Login form
+      target: Username field
+      action: Enter synthetic username
+    expectedResult: The username is accepted by the baseline login form
+    oracleMethod: Development placeholder; no research oracle is executed
+    resetInstructions:
+      - Clear the login form
+    evidenceAvailability:
+      failedStep: true
+      stackTrace: true
+      dom: true
+      accessibility: true
+      screenshot: true
+      environmentStatus: true
+      recentRunHistory: false
+    recoveryEligible: true
+    implementationStatus: DRAFT
+
+  - id: DEV-JUICESHOP-REGISTRY-001
+    application: JUICE_SHOP
+    datasetGroup: DEVELOPMENT
+    failureCategory: TIMING
+    title: Development-only Juice Shop registry example
+    preconditions:
+      - Juice Shop baseline is available
+    intendedAction:
+      container: Product grid
+      target: Product cards
+      action: Observe loaded products
+    expectedResult: At least one product card is visible
+    oracleMethod: Development placeholder; no research oracle is executed
+    resetInstructions:
+      - Reload the baseline application
+    evidenceAvailability:
+      failedStep: true
+      stackTrace: true
+      dom: true
+      accessibility: true
+      screenshot: true
+      environmentStatus: true
+      recentRunHistory: false
+    recoveryEligible: true
+    implementationStatus: DRAFT
+

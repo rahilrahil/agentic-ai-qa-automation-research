@@ -1,0 +1,24 @@
+# Shared Architecture
+
+## Dependency direction
+
+Application adapters depend on shared browser and model contracts. Shared modules never import application-specific pages. Research modules depend on shared data models, which prevents OrangeHRM or Juice Shop details from leaking into the future safety policy.
+
+## Application boundary
+
+Each application owns its pages, reusable components and workflows. Cucumber steps select an application adapter and invoke the same user-intent contract for baseline readiness, login, authenticated-state verification, a non-destructive basic flow, logout and logged-out verification. OrangeHRM implements the basic flow through the PIM employee list; Juice Shop implements it through product search. This boundary keeps step text readable and prevents raw Selenium locators from spreading across the framework.
+
+Credentials are resolved from environment-variable names declared in `framework.properties`. Values never enter source configuration or diagnostic output. Shared explicit waits and DOM-event actions handle reusable browser mechanics; application components retain only application-specific selectors and behavior.
+
+## Execution selection boundary
+
+`execution.applications` in the master `framework.properties` is the single source of truth for local execution. The same selected set drives the PowerShell server lifecycle, readiness checks and Cucumber application tags. This prevents a scenario from being executed for an application whose local service was not selected, and permits one application or both applications to run without multiple configuration files.
+
+## Research boundary
+
+The evidence, agent, safety, recovery, oracle, experiment and reporting packages currently contain interfaces only. Their contracts document the intended separation but do not make unapproved research decisions. Implementations will be added after the relevant supervisor-confirmation cards are resolved.
+
+## Scenario register boundary
+
+The register loader and validator implement card 14's structure and quality controls. The included records are development-only schema examples. Pilot and held-out records will be created only after counts, allocation, fault catalogues and reset rules are approved.
+

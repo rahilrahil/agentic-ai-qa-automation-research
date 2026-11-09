@@ -1,0 +1,29 @@
+# Local application installations, downloads and generated runtime state.
+# These are reproducible from the documented setup and must not be committed.
+_downloads/
+applications/
+runtime/
+logs/
+config-overrides/
+
+# Java/Maven and IDE output.
+**/target/
+**/.idea/
+*.iml
+
+# JavaScript dependencies and generated reports.
+**/node_modules/
+**/artifacts/
+**/reports/
+
+# Local secrets and data stores.
+.env
+.env.*
+*.sqlite
+*.sqlite-*
+*.db
+*.log
+
+# Operating-system files.
+Thumbs.db
+.DS_Store

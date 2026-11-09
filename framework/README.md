@@ -1,0 +1,82 @@
+# Agentic AI QA Research Framework
+
+This project is the shared Java 21, Selenium 4, JUnit 5 and Cucumber foundation for OrangeHRM and OWASP Juice Shop. It implements the shared architecture plus the currently safe portions of Trello cards 14 and 34. Failure injection, AI diagnosis, safety decisions and experimental comparisons remain intentionally outside this implementation batch.
+
+## Design rules
+
+- Shared browser, configuration, scenario and reporting contracts are implemented once.
+- Application code is separated under `applications/orangehrm` and `applications/juiceshop`.
+- UI feature files are separated under `features/ui/orangehrm` and `features/ui/juiceshop`; shared Java steps remain reusable.
+- Page Objects compose small UI components; step definitions never contain raw Selenium locators.
+- Assertions and independent research oracles do not belong in Page Objects.
+- Comments explain intent, safety boundaries or non-obvious design decisions rather than repeating code.
+- Secrets are read from environment variables and are never written to the effective configuration log.
+
+## Commands
+
+## Run local applications directly
+
+From the `research-apps` root, start the applications selected by `execution.applications` in `src/main/resources/framework.properties`:
+
+```powershell
+.\start-research-apps.ps1
+```
+
+From any PowerShell location, use this single command to start the default two-application setup:
+
+```powershell
+cd "C:\Users\Raheel.ahmed\Documents\Codex\2026-11-07\ac\work\research-apps"; .\start-research-apps.ps1
+```
+
+With the default selection, the local URLs are:
+
+- OrangeHRM: `http://localhost:8080/orangehrm/`
+- OWASP Juice Shop: `http://localhost:3000/`
+
+To start one application, change only `execution.applications` in `framework.properties` to `ORANGE_HRM` or `JUICE_SHOP`, then run the same command. Stop the services selected in that setting with:
+
+```powershell
+.\stop-research-apps.ps1
+```
+
+Run all non-UI foundation tests:
+
+```powershell
+& .\scripts\test-foundation.ps1
+```
+
+Run both local UI smoke tests. The script starts the local applications and stops them afterward unless `-KeepServersRunning` is supplied:
+
+```powershell
+& .\scripts\test-ui-smoke.ps1
+```
+
+The UI suite covers baseline availability plus login, logout and one non-destructive basic flow for each application. Set these credential environment variables before running authenticated scenarios:
+
+```powershell
+$env:ORANGEHRM_USERNAME = '<local OrangeHRM username>'
+$env:ORANGEHRM_PASSWORD = '<local OrangeHRM password>'
+$env:JUICESHOP_USERNAME = '<local Juice Shop email>'
+$env:JUICESHOP_PASSWORD = '<local Juice Shop password>'
+```
+
+Credential values are read only at runtime and are never stored in the properties file or test reports.
+
+Compile and package without UI tests:
+
+```powershell
+& .\scripts\build.ps1
+```
+
+## Configuration
+
+All runtime configuration is in `src/main/resources/framework.properties`. Override any listed non-secret key with a matching Java system property. `ORANGEHRM_BASE_URL` and `JUICESHOP_BASE_URL` are the supported environment-variable URL overrides. Precedence is the master properties file, then Java system property, then environment-variable URL override.
+
+`execution.applications` is the single selection control for the local lifecycle and UI suite. Set it to `ORANGE_HRM`, `JUICE_SHOP`, or `ORANGE_HRM,JUICE_SHOP`. The UI script starts only the selected application services, waits only for their URLs, executes only their tagged scenarios, and stops only those services.
+
+For visible Chrome runs, `runtime.maximize=false` uses the fixed `runtime.windowWidth` and `runtime.windowHeight` viewport. Set `runtime.maximize=true` to call Selenium's browser maximize operation instead. Keep `runtime.headless=false` when you want to watch the browser.
+
+## Current research boundary
+
+The scenario register contains development-only schema examples. They are not pilot or held-out research cases. Modules for evidence, agent, safety, recovery, oracle, experiments and reporting expose contracts only so later cards can be added without restructuring the foundation.
+

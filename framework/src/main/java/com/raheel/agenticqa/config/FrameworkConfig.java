@@ -1,0 +1,124 @@
+package com.raheel.agenticqa.config;
+
+import com.raheel.agenticqa.core.model.ApplicationUnderTest;
+import com.raheel.agenticqa.core.model.BrowserType;
+
+import java.net.URI;
+import java.util.Set;
+import java.util.Objects;
+
+/**
+ * Immutable effective configuration. Keeping one validated object prevents individual tests from
+ * inventing different waits, URLs or browser settings during matched experimental conditions.
+ */
+public record FrameworkConfig(
+        RuntimeConfig runtime,
+        ExecutionConfig execution,
+        ApplicationsConfig applications,
+        String scenarioRegister
+) {
+    public FrameworkConfig {
+        Objects.requireNonNull(runtime, "runtime is required");
+        Objects.requireNonNull(execution, "execution is required");
+        Objects.requireNonNull(applications, "applications are required");
+        requireText(scenarioRegister, "scenarioRegister");
+    }
+
+    /** Defines the applications participating in the current locally controlled run. */
+    public record ExecutionConfig(Set<ApplicationUnderTest> applications) {
+        public ExecutionConfig {
+            applications = Set.copyOf(Objects.requireNonNull(applications, "applications are required"));
+            if (applications.isEmpty()) {
+                throw new IllegalArgumentException("execution.applications must select at least one application");
+            }
+        }
+    }
+
+    public ApplicationConfig application(ApplicationUnderTest application) {
+        return switch (Objects.requireNonNull(application, "application is required")) {
+            case ORANGE_HRM -> applications.orangeHrm();
+            case JUICE_SHOP -> applications.juiceShop();
+        };
+    }
+
+    public record RuntimeConfig(
+            BrowserType browser,
+            boolean headless,
+            boolean maximize,
+            int windowWidth,
+            int windowHeight,
+            int standardTimeoutSeconds,
+            int readinessTimeoutSeconds,
+            String screenshotDirectory,
+            String resultDirectory
+    ) {
+        public RuntimeConfig {
+            Objects.requireNonNull(browser, "browser is required");
+            requirePositive(windowWidth, "windowWidth");
+            requirePositive(windowHeight, "windowHeight");
+            requirePositive(standardTimeoutSeconds, "standardTimeoutSeconds");
+            requirePositive(readinessTimeoutSeconds, "readinessTimeoutSeconds");
+            if (readinessTimeoutSeconds > 10) {
+                // Proposal rule: a temporary readiness recovery may never wait longer than 10 seconds.
+                throw new IllegalArgumentException("readinessTimeoutSeconds must not exceed 10");
+            }
+            requireText(screenshotDirectory, "screenshotDirectory");
+            requireText(resultDirectory, "resultDirectory");
+        }
+    }
+
+    public record ApplicationsConfig(ApplicationConfig orangeHrm, ApplicationConfig juiceShop) {
+        public ApplicationsConfig {
+            Objects.requireNonNull(orangeHrm, "orangeHrm configuration is required");
+            Objects.requireNonNull(juiceShop, "juiceShop configuration is required");
+        }
+    }
+
+    public record ApplicationConfig(
+            String displayName,
+            String baseUrl,
+            String healthPath,
+            String usernameEnvironmentVariable,
+            String passwordEnvironmentVariable
+    ) {
+        public ApplicationConfig {
+            requireText(displayName, "displayName");
+            requireText(baseUrl, "baseUrl");
+            URI uri = URI.create(baseUrl);
+            if (uri.getScheme() == null || uri.getHost() == null) {
+                throw new IllegalArgumentException("baseUrl must be an absolute HTTP(S) URL");
+            }
+            healthPath = healthPath == null ? "" : healthPath;
+            requireText(usernameEnvironmentVariable, "usernameEnvironmentVariable");
+            requireText(passwordEnvironmentVariable, "passwordEnvironmentVariable");
+        }
+
+        public ApplicationConfig withBaseUrl(String override) {
+            return new ApplicationConfig(
+                    displayName,
+                    override,
+                    healthPath,
+                    usernameEnvironmentVariable,
+                    passwordEnvironmentVariable);
+        }
+
+        public String healthUrl() {
+            String normalizedBase = baseUrl.endsWith("/") ? baseUrl : baseUrl + "/";
+            String normalizedPath = healthPath.startsWith("/") ? healthPath.substring(1) : healthPath;
+            return normalizedBase + normalizedPath;
+        }
+    }
+
+    private static void requirePositive(int value, String field) {
+        if (value <= 0) {
+            throw new IllegalArgumentException(field + " must be positive");
+        }
+    }
+
+    private static void requireText(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(field + " is required");
+        }
+    }
+}
+

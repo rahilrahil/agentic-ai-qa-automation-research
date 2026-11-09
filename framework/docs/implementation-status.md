@@ -1,0 +1,61 @@
+# Implementation Status
+
+This document records exactly what this implementation batch completes and what remains blocked by later research stages or supervisor confirmation.
+
+## Shared architecture
+
+Implemented:
+
+- One Java 21 Maven project shared by OrangeHRM and OWASP Juice Shop.
+- Selenium driver lifecycle, explicit waits and configuration are centralised.
+- Runtime and application configuration is maintained in a standard Java `.properties` file with validated overrides.
+- Visible Chrome runs can select fixed dimensions or an explicit maximize operation through `runtime.maximize`.
+- `execution.applications` centrally selects OrangeHRM, Juice Shop, or both for server lifecycle, readiness checks and UI scenario execution from one master configuration file.
+- Application adapters isolate application-specific workflows.
+- Page Objects are split into small page and component classes; Cucumber steps contain no locators.
+- OrangeHRM and Juice Shop scenarios are maintained in separate application-specific feature folders while reusing shared steps.
+- Scenario state is isolated and cleared after every UI scenario.
+- Evidence, agent, safety, recovery, oracle, experiment and reporting boundaries are defined as contracts only.
+
+Not implemented in this batch:
+
+- Failure injection, LLM calls, diagnosis logic, risk scoring, recovery execution and experiments.
+- Those stages must not begin before their prerequisite cards and supervisor decisions are complete.
+
+## Card 14 - scenario register
+
+Implemented:
+
+- A typed YAML schema for application, dataset group, failure category, intended action, expected result, oracle method, reset instructions, available evidence, recovery eligibility and implementation status.
+- Loader validation for duplicate identifiers, missing required text, empty prerequisite/reset lists and evidence fields.
+- Development-only OrangeHRM and Juice Shop examples, clearly separated from research data.
+
+Deferred:
+
+- The proposed 80 independent research scenarios and their repeated executions.
+- Pilot/held-out allocation, final fault catalogue and reset rules depend on approved experimental decisions.
+
+## Card 34 - verification foundation
+
+Implemented:
+
+- Unit tests for configuration, browser options and scenario-register validation.
+- Cucumber BDD foundation validation.
+- Browser smoke scenarios for both baseline applications.
+- Login, logout and non-destructive basic-flow scenarios for both applications.
+- OrangeHRM flow: authenticate, open the PIM employee list, verify it, and log out.
+- Juice Shop flow: authenticate, search for Apple products, verify results, and log out.
+- Environment-based credential resolution with redacted diagnostic output.
+- Configuration-driven Cucumber selection that executes only the applications selected by `execution.applications`.
+- An explicit Cucumber exit-code assertion so a failed scenario cannot be reported as a successful Maven build.
+- Automatic browser cleanup and failure screenshot capture.
+
+Verified:
+
+- All 11 foundation tests pass.
+- Both authenticated application scenarios pass: 2 scenarios and 16 Cucumber steps.
+
+Deferred:
+
+- Evidence collection, diagnosis, risk, recovery, oracle and experimental comparison tests because their production implementations belong to later days.
+- Statistical tests and repeated-run checks until the experimental protocol is confirmed.
