@@ -1,7 +1,7 @@
 # Local application installations, downloads and generated runtime state.
 # These are reproducible from the documented setup and must not be committed.
 _downloads/
-applications/
+/applications/
 runtime/
 logs/
 config-overrides/
