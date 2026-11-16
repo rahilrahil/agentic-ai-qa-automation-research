@@ -19,3 +19,5 @@ Use the single master configuration file:
 `framework/src/main/resources/framework.properties`
 
 Set `execution.applications` to `ORANGE_HRM`, `JUICE_SHOP`, or both, then follow the start and test commands in the framework README.
+
+For the complete local workflow—from selecting applications to opening URLs, running visible browser automation, checking results and safely stopping services—read the [local applications and automation runbook](framework/RUNBOOK.md).

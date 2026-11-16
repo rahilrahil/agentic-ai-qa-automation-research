@@ -14,6 +14,8 @@ This project is the shared Java 21, Selenium 4, JUnit 5 and Cucumber foundation 
 
 ## Commands
 
+For the complete start-to-finish process, including working-directory rules, single-application runs, results and troubleshooting, read [the local applications and automation runbook](RUNBOOK.md).
+
 ## Run local applications directly
 
 From the `research-apps` root, start the applications selected by `execution.applications` in `src/main/resources/framework.properties`:
