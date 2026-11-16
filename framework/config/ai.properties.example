@@ -1,6 +1,7 @@
 # Copy this file to ai.properties in the same directory before enabling an AI client.
 # ai.properties is intentionally ignored by Git because it contains the real API key.
 ai.enabled=true
-ai.provider=YOUR_PROVIDER
-ai.model=YOUR_MODEL_ID
+ai.provider=openai
+ai.model=gpt-6.1-terra
+ai.reasoningEffort=medium
 ai.apiKey=PASTE_YOUR_API_KEY_HERE

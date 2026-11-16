@@ -29,6 +29,7 @@ public final class AiConfigurationLoader {
                 parseBoolean(properties, "ai.enabled"),
                 require(properties, "ai.provider"),
                 require(properties, "ai.model"),
+                require(properties, "ai.reasoningEffort"),
                 require(properties, "ai.apiKey"));
     }
 

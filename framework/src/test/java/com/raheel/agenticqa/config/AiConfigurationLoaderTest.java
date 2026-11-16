@@ -20,7 +20,8 @@ class AiConfigurationLoaderTest {
         Path config = write("""
                 ai.enabled=true
                 ai.provider=openai
-                ai.model=approved-model-id
+                ai.model=gpt-6.1-terra
+                ai.reasoningEffort=medium
                 ai.apiKey=local-test-key
                 """);
 
@@ -28,6 +29,8 @@ class AiConfigurationLoaderTest {
 
         assertThat(result.enabled()).isTrue();
         assertThat(result.provider()).isEqualTo("openai");
+        assertThat(result.model()).isEqualTo("gpt-6.1-terra");
+        assertThat(result.reasoningEffort()).isEqualTo("medium");
         assertThat(result.toString()).doesNotContain("local-test-key");
     }
 
@@ -36,7 +39,8 @@ class AiConfigurationLoaderTest {
         Path config = write("""
                 ai.enabled=true
                 ai.provider=openai
-                ai.model=approved-model-id
+                ai.model=gpt-6.1-terra
+                ai.reasoningEffort=medium
                 """);
 
         assertThatThrownBy(() -> new AiConfigurationLoader().load(config))

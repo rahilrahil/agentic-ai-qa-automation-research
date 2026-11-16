@@ -90,5 +90,5 @@ The framework reserves `config/ai.properties` for the future approved AI diagnos
 Copy-Item .\config\ai.properties.example .\config\ai.properties
 ```
 
-Enter the provider, approved model identifier and API key only in `config/ai.properties`. Do not place the key in `framework.properties`, feature files, Java code or Git. The configuration loader validates and redacts the key, but no AI provider call is implemented until the approved diagnosis work begins.
+The committed template records the current model decision: OpenAI `gpt-6.1-terra` with `medium` reasoning effort. Enter only the API key in `config/ai.properties`; do not place it in `framework.properties`, feature files, Java code or Git. The configuration loader validates and redacts the key, but no AI provider call is implemented until the approved diagnosis work begins.
 

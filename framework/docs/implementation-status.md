@@ -69,7 +69,7 @@ Implemented:
 - OrangeHRM flow: authenticate, open the PIM employee list, verify it, and log out.
 - Juice Shop flow: authenticate, search for Apple products, verify results, and log out.
 - Configuration-based local research-account credentials with redacted diagnostic output.
-- A separate, Git-ignored AI configuration file with a tracked template and redacting loader contract; no AI provider client is enabled.
+- A separate, Git-ignored AI configuration file with a tracked `gpt-6.1-terra` / medium-reasoning template and redacting loader contract; no AI provider client is enabled.
 - Configuration-driven Cucumber selection that executes only the applications selected by `execution.applications`.
 - An explicit Cucumber exit-code assertion so a failed scenario cannot be reported as a successful Maven build.
 - Automatic browser cleanup and failure screenshot capture.
