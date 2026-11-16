@@ -9,11 +9,12 @@ Implemented:
 - A research decision register that maps proposal rules to current code/configuration, verification and deferred research evidence.
 - A baseline manifest for the approved OrangeHRM 5.9 and OWASP Juice Shop 20.3.0 archives, licences, local URLs and operation boundary.
 - A source-control and fault-isolation policy that prevents baseline/fault confusion and prohibits leakage of fault metadata to the future diagnosis agent.
+- Separate local Git baseline repositories with signed-off clean commits and annotated version tags for OrangeHRM 5.9 and OWASP Juice Shop 20.3.0.
 
 Still required before any application-source fault:
 
-- Create separately versioned application baselines and tags, then record a branch or patch identifier for each fault scenario.
-- Do not begin this source-fault work until S08 has been resolved.
+- Do not create a fault branch or patch until S08 has been resolved.
+- For every approved fault scenario, record its branch/patch identifier and verified clean restore evidence.
 
 ## Shared architecture
 

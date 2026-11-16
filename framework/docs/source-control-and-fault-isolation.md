@@ -4,18 +4,17 @@
 
 The research framework is version controlled in the root Git repository. The downloaded application installations are deliberately excluded from that repository because they contain third-party dependencies, generated files and local runtime data.
 
-OrangeHRM 5.9 and OWASP Juice Shop 20.3.0 are not currently separate local Git repositories. Therefore, the required baseline tags, fault branches and per-run application commit IDs do not yet exist. This is an explicit gap, not an assumed control.
+OrangeHRM 5.9 and OWASP Juice Shop 20.3.0 now each have a separate local Git repository. Their clean baseline commits and annotated tags are recorded in the application baseline manifest. No fault branch or patch exists yet: S08 is still required before any application-source fault work begins.
 
 ## Required control before any source fault
 
 After S08 is approved and before editing either application source:
 
-1. Create a dedicated local repository for the selected application source or use a clean upstream checkout.
-2. Commit and tag the untouched baseline with the application version and archive SHA-256 recorded in the baseline manifest.
-3. Create one branch or one patch set for exactly one controlled fault and name it with its scenario ID.
-4. Record the framework commit ID, application baseline ID, fault branch/patch ID, configuration version and scenario ID for every run.
-5. Keep fault metadata, expected failure label and oracle result outside the evidence delivered to the diagnosis agent.
-6. Restore and verify the clean baseline before activating a different fault.
+1. Start from the recorded dedicated local repository and tagged untouched baseline, or use a clean upstream checkout with the same recorded version.
+2. Create one branch or one patch set for exactly one controlled fault and name it with its scenario ID.
+3. Record the framework commit ID, application baseline ID, fault branch/patch ID, configuration version and scenario ID for every run.
+4. Keep fault metadata, expected failure label and oracle result outside the evidence delivered to the diagnosis agent.
+5. Restore and verify the clean baseline before activating a different fault.
 
 ## Isolation rules
 

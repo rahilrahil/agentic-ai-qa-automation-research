@@ -16,6 +16,8 @@ This manifest records the approved local baselines. It does not contain password
 | Required runtime | Apache, PHP and MariaDB | Node.js runtime |
 | Current health path | `web/index.php/auth/login` | Root URL |
 | Credentials | Environment variables only; never committed | Environment variables only; never committed |
+| Local baseline Git commit | `ce0bbf2100232a6309d4eb712a273243f11f2eee` | `ac3ede45a02f142d5e64fb3cc7d1d5f88b09e61a` |
+| Local baseline Git tag | `baseline-orangehrm-5.9` | `baseline-juice-shop-20.3.0` |
 
 ## Local operations
 
@@ -30,6 +32,6 @@ The selection is controlled only by `execution.applications` in `framework/src/m
 
 ## Baseline restoration status
 
-The downloaded archives and checksums provide a recoverable baseline copy. A separate version-control tag for each application has not yet been created. This is recorded as incomplete in the source-control policy rather than treated as complete.
+The downloaded archives and checksums provide a recoverable baseline copy. Each selected application now also has its own local Git repository with a signed-off initial baseline commit and an annotated version tag recorded above. The applications remain excluded from the framework repository; their local repositories are the versioned application areas.
 
 Before any controlled source fault is introduced, the project must record the clean baseline commit or checksum, a fault-specific branch or patch identifier, the scenario ID, and a verified restore step.
