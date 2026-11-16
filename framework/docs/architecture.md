@@ -23,6 +23,8 @@ Each application owns its pages, reusable components and workflows. Cucumber ste
 
 Credentials are resolved from the local research-account values declared in `framework.properties`, following the explicit project decision to hardcode these local-only accounts. The framework redacts them from diagnostic output and test reports. Shared explicit waits and DOM-event actions handle reusable browser mechanics; application components retain only application-specific selectors and behavior.
 
+Future AI-client credentials are intentionally outside `FrameworkConfig`: `framework/config/ai.properties` is a local ignored file, while `ai.properties.example` documents its committed format. `AiConfigurationLoader` validates an explicitly supplied file and `AiConfiguration` redacts its API key in textual diagnostics. This configuration contract does not implement or activate an AI provider.
+
 ## Execution selection boundary
 
 `execution.applications` in the master `framework.properties` is the single source of truth for local execution. The same selected set drives the PowerShell server lifecycle, readiness checks and Cucumber application tags. This prevents a scenario from being executed for an application whose local service was not selected, and permits one application or both applications to run without multiple configuration files.

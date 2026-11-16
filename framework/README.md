@@ -80,3 +80,13 @@ The scenario register contains development-only schema examples. They are not pi
 
 The approved applications, archive checksums, licences, local-operation details and baseline-restoration status are recorded in [the application baseline manifest](docs/application-baseline-manifest.md). The proposal-rule mapping and supervisor-decision record are maintained in [the research decision register](docs/research-decision-register.md). Read [the source-control and fault-isolation policy](docs/source-control-and-fault-isolation.md) before any application-source change.
 
+## Private AI configuration
+
+The framework reserves `config/ai.properties` for the future approved AI diagnosis client. Create it locally by copying the committed template; the real file is ignored by Git:
+
+```powershell
+Copy-Item .\config\ai.properties.example .\config\ai.properties
+```
+
+Enter the provider, approved model identifier and API key only in `config/ai.properties`. Do not place the key in `framework.properties`, feature files, Java code or Git. The configuration loader validates and redacts the key, but no AI provider call is implemented until the approved diagnosis work begins.
+

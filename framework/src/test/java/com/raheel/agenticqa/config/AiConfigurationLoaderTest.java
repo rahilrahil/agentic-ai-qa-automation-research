@@ -1,0 +1,52 @@
+package com.raheel.agenticqa.config;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class AiConfigurationLoaderTest {
+
+    @TempDir
+    Path temporaryDirectory;
+
+    @Test
+    void loadsACompletePrivateAiConfigurationAndRedactsItsKey() throws IOException {
+        Path config = write("""
+                ai.enabled=true
+                ai.provider=openai
+                ai.model=approved-model-id
+                ai.apiKey=local-test-key
+                """);
+
+        AiConfiguration result = new AiConfigurationLoader().load(config);
+
+        assertThat(result.enabled()).isTrue();
+        assertThat(result.provider()).isEqualTo("openai");
+        assertThat(result.toString()).doesNotContain("local-test-key");
+    }
+
+    @Test
+    void rejectsAnIncompletePrivateAiConfiguration() throws IOException {
+        Path config = write("""
+                ai.enabled=true
+                ai.provider=openai
+                ai.model=approved-model-id
+                """);
+
+        assertThatThrownBy(() -> new AiConfigurationLoader().load(config))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("ai.apiKey is required");
+    }
+
+    private Path write(String content) throws IOException {
+        Path path = temporaryDirectory.resolve("ai.properties");
+        Files.writeString(path, content);
+        return path;
+    }
+}

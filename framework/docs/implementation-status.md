@@ -69,13 +69,14 @@ Implemented:
 - OrangeHRM flow: authenticate, open the PIM employee list, verify it, and log out.
 - Juice Shop flow: authenticate, search for Apple products, verify results, and log out.
 - Configuration-based local research-account credentials with redacted diagnostic output.
+- A separate, Git-ignored AI configuration file with a tracked template and redacting loader contract; no AI provider client is enabled.
 - Configuration-driven Cucumber selection that executes only the applications selected by `execution.applications`.
 - An explicit Cucumber exit-code assertion so a failed scenario cannot be reported as a successful Maven build.
 - Automatic browser cleanup and failure screenshot capture.
 
 Verified:
 
-- All 13 foundation tests pass.
+- All 15 foundation tests pass.
 - On 16 November 2026, all four controlled UI smoke scenarios passed for both applications: baseline readiness plus authenticated login, non-destructive basic flow and logout.
 - The two approved local research accounts are centrally stored in `framework.properties` as requested. Their values are redacted from framework diagnostics and reports.
 

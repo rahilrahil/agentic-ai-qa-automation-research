@@ -19,6 +19,7 @@ config-overrides/
 # Local secrets and data stores.
 .env
 .env.*
+/framework/config/ai.properties
 *.sqlite
 *.sqlite-*
 *.db
