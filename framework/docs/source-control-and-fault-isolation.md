@@ -27,4 +27,6 @@ After S08 is approved and before editing either application source:
 
 ## Restore verification
 
-The restore procedure must verify the recorded baseline identifier, successful application readiness, scenario preconditions and absence of the prior fault before the next run. A restore that cannot be verified makes the next scenario incomplete rather than valid.
+For baseline smoke work, `restore-research-app-baselines.ps1` verifies the selected repositories are clean at their annotated baseline tags before the run. After the run, it restores those tags, removes Juice Shop's run-created `logs` and `data` files, and verifies a clean working tree. The baseline smoke script calls both modes automatically unless it is explicitly asked to keep servers running.
+
+Fault-specific restore verification remains a later requirement: it must verify the recorded baseline identifier, successful application readiness, scenario preconditions and absence of the prior fault before the next run. A restore that cannot be verified makes the next scenario incomplete rather than valid.

@@ -51,6 +51,13 @@ Run both local UI smoke tests. The script starts the local applications and stop
 & .\scripts\test-ui-smoke.ps1
 ```
 
+Before it starts services, this baseline-only smoke script verifies that every selected application is at its recorded Git baseline tag with no local changes. When the script stops the services, it restores and verifies those same baseline tags. Do not use it while a controlled fault branch or unsaved application edit is active. To perform only the explicit checks or restore, use:
+
+```powershell
+.\restore-research-app-baselines.ps1 -Mode Prepare
+.\restore-research-app-baselines.ps1 -Mode Restore
+```
+
 The UI suite covers baseline availability plus login, logout and one non-destructive basic flow for each application. Set these credential environment variables before running authenticated scenarios:
 
 ```powershell

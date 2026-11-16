@@ -14,6 +14,7 @@ $env:JAVA_HOME = Join-Path $ResearchRoot 'runtime\jdk-21'
 $Maven = Join-Path $ResearchRoot 'runtime\maven-3.9.16\bin\mvn.cmd'
 $StartApplications = Join-Path $ResearchRoot 'start-research-apps.ps1'
 $StopApplications = Join-Path $ResearchRoot 'stop-research-apps.ps1'
+$RestoreBaselines = Join-Path $ResearchRoot 'restore-research-app-baselines.ps1'
 
 function Wait-ResearchUrl {
     param(
@@ -39,6 +40,8 @@ function Wait-ResearchUrl {
 }
 
 try {
+    # Refuse to run against an active fault or uncommitted application change. This is a baseline suite.
+    & $RestoreBaselines -Mode Prepare
     # Smoke tests own the local service lifecycle so a stale server cannot hide a startup problem.
     & $StartApplications
     if ($SelectedApplications -contains 'ORANGE_HRM') {
@@ -53,6 +56,8 @@ try {
 finally {
     if (-not $KeepServersRunning) {
         & $StopApplications
+        # Application startup can create local data and logs; restore the verified clean baseline afterward.
+        & $RestoreBaselines -Mode Restore
     }
 }
 

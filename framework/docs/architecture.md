@@ -4,6 +4,19 @@
 
 Application adapters depend on shared browser and model contracts. Shared modules never import application-specific pages. Research modules depend on shared data models, which prevents OrangeHRM or Juice Shop details from leaking into the future safety policy.
 
+```mermaid
+flowchart TD
+    BDD[Shared Cucumber steps and hooks] --> Catalog[Application catalog]
+    Catalog --> Orange[OrangeHRM adapter]
+    Catalog --> Juice[Juice Shop adapter]
+    Orange --> OrangePages[OrangeHRM pages and components]
+    Juice --> JuicePages[Juice Shop pages and components]
+    BDD --> Core[Shared config, browser lifecycle and scenario context]
+    Research[Evidence, agent, safety, recovery, oracle and reporting contracts] --> Core
+```
+
+The diagram shows dependency direction only. The research contracts do not currently call an application adapter or contain an implementation that can inspect application-specific locators.
+
 ## Application boundary
 
 Each application owns its pages, reusable components and workflows. Cucumber steps select an application adapter and invoke the same user-intent contract for baseline readiness, login, authenticated-state verification, a non-destructive basic flow, logout and logged-out verification. OrangeHRM implements the basic flow through the PIM employee list; Juice Shop implements it through product search. This boundary keeps step text readable and prevents raw Selenium locators from spreading across the framework.

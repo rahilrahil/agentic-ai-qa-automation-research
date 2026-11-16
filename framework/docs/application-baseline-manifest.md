@@ -30,8 +30,14 @@ The root scripts are the controlled interface for selected services:
 
 The selection is controlled only by `execution.applications` in `framework/src/main/resources/framework.properties`. The UI smoke script starts selected applications, waits for readiness and stops them unless instructed otherwise.
 
+`restore-research-app-baselines.ps1 -Mode Prepare` verifies that selected application repositories are clean and at their recorded tags. `-Mode Restore` resets only that already-verified baseline suite back to the tag, removes Juice Shop's run-created `logs` and `data` files, and verifies a clean working tree.
+
 ## Baseline restoration status
 
 The downloaded archives and checksums provide a recoverable baseline copy. Each selected application now also has its own local Git repository with a signed-off initial baseline commit and an annotated version tag recorded above. The applications remain excluded from the framework repository; their local repositories are the versioned application areas.
 
 Before any controlled source fault is introduced, the project must record the clean baseline commit or checksum, a fault-specific branch or patch identifier, the scenario ID, and a verified restore step.
+
+## Baseline verification record
+
+On 16 November 2026, a controlled local smoke run confirmed baseline readiness for both selected applications. The same run showed that authenticated flows cannot run without the required environment credentials; this is intentional secret handling, not a baseline-readiness failure. The restore workflow then returned both application repositories to their recorded tags and verified clean working trees.

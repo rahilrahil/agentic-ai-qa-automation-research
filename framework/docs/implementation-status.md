@@ -10,6 +10,13 @@ Implemented:
 - A baseline manifest for the approved OrangeHRM 5.9 and OWASP Juice Shop 20.3.0 archives, licences, local URLs and operation boundary.
 - A source-control and fault-isolation policy that prevents baseline/fault confusion and prohibits leakage of fault metadata to the future diagnosis agent.
 - Separate local Git baseline repositories with signed-off clean commits and annotated version tags for OrangeHRM 5.9 and OWASP Juice Shop 20.3.0.
+- A baseline-only restore workflow that first refuses active/uncommitted application changes, then restores and verifies the selected tagged baselines after smoke execution.
+
+Card 02 acceptance evidence:
+
+- The approved pair, exact versions, licences, archive checksums, source directories, URLs and local runtimes are recorded in the baseline manifest.
+- Both baseline-readiness browser scenarios passed on 16 November 2026.
+- The selected applications have clean, tagged local baseline repositories and an automated restore-and-verify workflow.
 
 Still required before any application-source fault:
 
@@ -26,6 +33,7 @@ Implemented:
 - Visible Chrome runs can select fixed dimensions or an explicit maximize operation through `runtime.maximize`.
 - `execution.applications` centrally selects OrangeHRM, Juice Shop, or both for server lifecycle, readiness checks and UI scenario execution from one master configuration file.
 - Application adapters isolate application-specific workflows.
+- A focused unit test verifies that each approved application resolves only through its matching shared adapter.
 - Page Objects are split into small page and component classes; Cucumber steps contain no locators.
 - OrangeHRM and Juice Shop scenarios are maintained in separate application-specific feature folders while reusing shared steps.
 - Scenario state is isolated and cleared after every UI scenario.
@@ -66,8 +74,9 @@ Implemented:
 
 Verified:
 
-- All 11 foundation tests pass.
-- Both authenticated application scenarios pass: 2 scenarios and 16 Cucumber steps.
+- All 14 foundation tests pass.
+- On 16 November 2026, the baseline-readiness smoke scenarios passed for both applications.
+- In that same controlled run, authenticated scenarios correctly failed before login because `ORANGEHRM_USERNAME` and `JUICESHOP_USERNAME` were absent from the process environment. No credential value was added to source or configuration.
 
 Deferred:
 
