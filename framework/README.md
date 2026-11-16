@@ -10,7 +10,7 @@ This project is the shared Java 21, Selenium 4, JUnit 5 and Cucumber foundation 
 - Page Objects compose small UI components; step definitions never contain raw Selenium locators.
 - Assertions and independent research oracles do not belong in Page Objects.
 - Comments explain intent, safety boundaries or non-obvious design decisions rather than repeating code.
-- Secrets are read from environment variables and are never written to the effective configuration log.
+- The two local research-account credentials are explicitly stored in `framework.properties` as requested. They must never be reused outside these local research applications or written to logs/reports.
 
 ## Commands
 
@@ -58,16 +58,7 @@ Before it starts services, this baseline-only smoke script verifies that every s
 .\restore-research-app-baselines.ps1 -Mode Restore
 ```
 
-The UI suite covers baseline availability plus login, logout and one non-destructive basic flow for each application. Set these credential environment variables before running authenticated scenarios:
-
-```powershell
-$env:ORANGEHRM_USERNAME = '<local OrangeHRM username>'
-$env:ORANGEHRM_PASSWORD = '<local OrangeHRM password>'
-$env:JUICESHOP_USERNAME = '<local Juice Shop email>'
-$env:JUICESHOP_PASSWORD = '<local Juice Shop password>'
-```
-
-Credential values are read only at runtime and are never stored in the properties file or test reports.
+The UI suite covers baseline availability plus login, logout and one non-destructive basic flow for each application. The local research-account credentials are read from `framework.properties`; the framework redacts them from diagnostic output and test reports.
 
 Compile and package without UI tests:
 

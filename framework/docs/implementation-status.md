@@ -68,16 +68,16 @@ Implemented:
 - Login, logout and non-destructive basic-flow scenarios for both applications.
 - OrangeHRM flow: authenticate, open the PIM employee list, verify it, and log out.
 - Juice Shop flow: authenticate, search for Apple products, verify results, and log out.
-- Environment-based credential resolution with redacted diagnostic output.
+- Configuration-based local research-account credentials with redacted diagnostic output.
 - Configuration-driven Cucumber selection that executes only the applications selected by `execution.applications`.
 - An explicit Cucumber exit-code assertion so a failed scenario cannot be reported as a successful Maven build.
 - Automatic browser cleanup and failure screenshot capture.
 
 Verified:
 
-- All 14 foundation tests pass.
-- On 16 November 2026, the baseline-readiness smoke scenarios passed for both applications.
-- In that same controlled run, authenticated scenarios correctly failed before login because `ORANGEHRM_USERNAME` and `JUICESHOP_USERNAME` were absent from the process environment. No credential value was added to source or configuration.
+- All 13 foundation tests pass.
+- On 16 November 2026, all four controlled UI smoke scenarios passed for both applications: baseline readiness plus authenticated login, non-destructive basic flow and logout.
+- The two approved local research accounts are centrally stored in `framework.properties` as requested. Their values are redacted from framework diagnostics and reports.
 
 Deferred:
 

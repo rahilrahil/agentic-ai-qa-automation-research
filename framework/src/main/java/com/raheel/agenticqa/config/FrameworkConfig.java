@@ -78,8 +78,8 @@ public record FrameworkConfig(
             String displayName,
             String baseUrl,
             String healthPath,
-            String usernameEnvironmentVariable,
-            String passwordEnvironmentVariable
+            String username,
+            String password
     ) {
         public ApplicationConfig {
             requireText(displayName, "displayName");
@@ -89,8 +89,8 @@ public record FrameworkConfig(
                 throw new IllegalArgumentException("baseUrl must be an absolute HTTP(S) URL");
             }
             healthPath = healthPath == null ? "" : healthPath;
-            requireText(usernameEnvironmentVariable, "usernameEnvironmentVariable");
-            requireText(passwordEnvironmentVariable, "passwordEnvironmentVariable");
+            requireText(username, "username");
+            requireText(password, "password");
         }
 
         public ApplicationConfig withBaseUrl(String override) {
@@ -98,8 +98,8 @@ public record FrameworkConfig(
                     displayName,
                     override,
                     healthPath,
-                    usernameEnvironmentVariable,
-                    passwordEnvironmentVariable);
+                    username,
+                    password);
         }
 
         public String healthUrl() {

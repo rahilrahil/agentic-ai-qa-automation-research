@@ -14,7 +14,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Loads and validates Java properties while keeping secrets outside version control. */
+/** Loads and validates the version-controlled local research configuration. */
 public final class ConfigLoader {
     private static final String DEFAULT_RESOURCE = "framework.properties";
     private static final Set<String> OVERRIDABLE_KEYS = Set.of(
@@ -31,13 +31,13 @@ public final class ConfigLoader {
             "applications.orangeHrm.displayName",
             "applications.orangeHrm.baseUrl",
             "applications.orangeHrm.healthPath",
-            "applications.orangeHrm.usernameEnvironmentVariable",
-            "applications.orangeHrm.passwordEnvironmentVariable",
+            "applications.orangeHrm.username",
+            "applications.orangeHrm.password",
             "applications.juiceShop.displayName",
             "applications.juiceShop.baseUrl",
             "applications.juiceShop.healthPath",
-            "applications.juiceShop.usernameEnvironmentVariable",
-            "applications.juiceShop.passwordEnvironmentVariable",
+            "applications.juiceShop.username",
+            "applications.juiceShop.password",
             "scenarioRegister");
 
     private final Map<String, String> environment;
@@ -114,8 +114,8 @@ public final class ConfigLoader {
                 require(source, prefix + ".displayName"),
                 require(source, prefix + ".baseUrl"),
                 optional(source, prefix + ".healthPath"),
-                require(source, prefix + ".usernameEnvironmentVariable"),
-                require(source, prefix + ".passwordEnvironmentVariable"));
+                require(source, prefix + ".username"),
+                require(source, prefix + ".password"));
     }
 
     private FrameworkConfig applyEnvironmentOverrides(FrameworkConfig source) {

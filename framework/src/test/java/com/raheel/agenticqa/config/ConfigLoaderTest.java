@@ -75,13 +75,13 @@ class ConfigLoaderTest {
                 applications.orangeHrm.displayName=OrangeHRM
                 applications.orangeHrm.baseUrl=http://localhost:8080/
                 applications.orangeHrm.healthPath=
-                applications.orangeHrm.usernameEnvironmentVariable=ORANGEHRM_USERNAME
-                applications.orangeHrm.passwordEnvironmentVariable=ORANGEHRM_PASSWORD
+                applications.orangeHrm.username=qa_automation
+                applications.orangeHrm.password=QaAutomation#2026
                 applications.juiceShop.displayName=Juice Shop
                 applications.juiceShop.baseUrl=http://localhost:3000/
                 applications.juiceShop.healthPath=
-                applications.juiceShop.usernameEnvironmentVariable=JUICESHOP_USERNAME
-                applications.juiceShop.passwordEnvironmentVariable=JUICESHOP_PASSWORD
+                applications.juiceShop.username=admin@juice-sh.op
+                applications.juiceShop.password=admin123
                 scenarioRegister=scenarios/example.yaml
                 """;
 

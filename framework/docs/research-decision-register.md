@@ -20,6 +20,7 @@ This register links proposal rules to implementation, verification and later res
 | DEC-10 | Confidence threshold | Pending supervisor confirmation. | S10, Supervisor Confirmation Required | Before final testing | Blocks the frozen confidence decision and related agent behaviour. |
 | DEC-11 | API funding | Start with a USD 10 top-up and add funds if needed. No fixed technical API limit or exact model pricing is recorded. | User decision | Operational monitoring | Track actual API cost and usage when an approved AI client is implemented. |
 | DEC-12 | Local source and data boundary | Local open-source applications, controlled research-only source changes and synthetic data are approved. | S12, marked Done on Trello | Before fault injection | Do not use production, employer, customer or confidential data. |
+| DEC-13 | Local research-account configuration | The two local research application accounts are stored in the shared master properties file at the user's direction. Their values must be redacted from framework diagnostics and reports and must not be reused outside these local research applications. | User decision, 16 November 2026 | Before UI execution | Keep the credentials centralised in the master configuration; do not copy them into feature files, steps or code. |
 
 ## Proposal traceability map
 
@@ -27,7 +28,7 @@ This register links proposal rules to implementation, verification and later res
 | --- | --- | --- | --- | --- |
 | Sections 1 and 3 | One bounded shared framework for two applications | `framework/src/main/java/com/raheel/agenticqa`, application adapters and BDD structure | Architecture document; UI smoke suite | Foundation implemented; Card 04 in progress |
 | Section 3 | Java, Selenium and repeatable browser automation foundation | `framework/pom.xml`, browser core and scripts | `framework/scripts/test-foundation.ps1`, `framework/scripts/test-ui-smoke.ps1` | Foundation implemented; Card 05 in progress |
-| Section 4 | Configuration and no secret leakage | `framework.properties`, `ConfigLoader`, `CredentialsProvider` | Configuration and credential tests | Partially implemented; AI-specific values not recorded |
+| Section 4 | Configuration and credential redaction | `framework.properties`, `ConfigLoader`, `CredentialsProvider` | Configuration and credential tests | Local account configuration implemented; AI-specific values not recorded |
 | Section 4 | Evidence package and maximum two checks | Evidence contracts only | No production evidence test | Blocked by DEC-05 |
 | Section 4 | Risk, confidence, hard stops and abstention | Safety contracts only | No production safety test | Deferred; DEC-10 remains pending |
 | Section 4 | Independent postcondition oracle | Oracle contracts only | No production oracle test | Deferred to later stage |

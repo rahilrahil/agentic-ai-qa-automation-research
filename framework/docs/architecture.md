@@ -21,7 +21,7 @@ The diagram shows dependency direction only. The research contracts do not curre
 
 Each application owns its pages, reusable components and workflows. Cucumber steps select an application adapter and invoke the same user-intent contract for baseline readiness, login, authenticated-state verification, a non-destructive basic flow, logout and logged-out verification. OrangeHRM implements the basic flow through the PIM employee list; Juice Shop implements it through product search. This boundary keeps step text readable and prevents raw Selenium locators from spreading across the framework.
 
-Credentials are resolved from environment-variable names declared in `framework.properties`. Values never enter source configuration or diagnostic output. Shared explicit waits and DOM-event actions handle reusable browser mechanics; application components retain only application-specific selectors and behavior.
+Credentials are resolved from the local research-account values declared in `framework.properties`, following the explicit project decision to hardcode these local-only accounts. The framework redacts them from diagnostic output and test reports. Shared explicit waits and DOM-event actions handle reusable browser mechanics; application components retain only application-specific selectors and behavior.
 
 ## Execution selection boundary
 
