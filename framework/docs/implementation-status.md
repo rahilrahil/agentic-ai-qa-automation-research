@@ -2,6 +2,19 @@
 
 This document records exactly what this implementation batch completes and what remains blocked by later research stages or supervisor confirmation.
 
+## Cards 01 to 03 - planning, baselines and isolation
+
+Implemented:
+
+- A research decision register that maps proposal rules to current code/configuration, verification and deferred research evidence.
+- A baseline manifest for the approved OrangeHRM 5.9 and OWASP Juice Shop 20.3.0 archives, licences, local URLs and operation boundary.
+- A source-control and fault-isolation policy that prevents baseline/fault confusion and prohibits leakage of fault metadata to the future diagnosis agent.
+
+Still required before any application-source fault:
+
+- Create separately versioned application baselines and tags, then record a branch or patch identifier for each fault scenario.
+- Do not begin this source-fault work until S08 has been resolved.
+
 ## Shared architecture
 
 Implemented:

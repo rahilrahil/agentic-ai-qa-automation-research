@@ -80,3 +80,5 @@ For visible Chrome runs, `runtime.maximize=false` uses the fixed `runtime.window
 
 The scenario register contains development-only schema examples. They are not pilot or held-out research cases. Modules for evidence, agent, safety, recovery, oracle, experiments and reporting expose contracts only so later cards can be added without restructuring the foundation.
 
+The approved applications, archive checksums, licences, local-operation details and baseline-restoration status are recorded in [the application baseline manifest](docs/application-baseline-manifest.md). The proposal-rule mapping and supervisor-decision record are maintained in [the research decision register](docs/research-decision-register.md). Read [the source-control and fault-isolation policy](docs/source-control-and-fault-isolation.md) before any application-source change.
+

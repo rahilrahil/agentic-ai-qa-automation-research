@@ -22,3 +22,7 @@ The evidence, agent, safety, recovery, oracle, experiment and reporting packages
 
 The register loader and validator implement card 14's structure and quality controls. The included records are development-only schema examples. Pilot and held-out records will be created only after counts, allocation, fault catalogues and reset rules are approved.
 
+## Baseline and fault-isolation boundary
+
+The framework repository intentionally excludes downloaded application installations and their runtime state. Their approved version, archive checksum, licence, local operation and restoration status are recorded in the application baseline manifest. Before a controlled application-source fault is created, the application must have a separately versioned clean baseline and a fault-specific branch or patch identifier. The diagnosis agent never receives the fault identifier, expected label or independent oracle result.
+

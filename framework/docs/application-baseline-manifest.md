@@ -1,0 +1,35 @@
+# Application Baseline Manifest
+
+## Scope
+
+This manifest records the approved local baselines. It does not contain passwords, API keys, database contents or application runtime data.
+
+| Field | OrangeHRM | OWASP Juice Shop |
+| --- | --- | --- |
+| Product | OrangeHRM Open Source | OWASP Juice Shop |
+| Approved version | 5.9 | 20.3.0 |
+| Local application directory | `applications/orangehrm-5.9` | `applications/juice-shop-20.3.0` |
+| Download archive | `_downloads/orangehrm-5.9.zip` | `_downloads/juice-shop-20.3.0_node26_win32_x64.zip` |
+| Archive SHA-256 | `F6E640F8B59E8D09F15EDCD24AC3D42BB52DCC4839A7D83F964DD798BC793F79` | `CDC0010D29C7C96DE2649714E002705A54B00E2CBD4B420E3E0796B1833AC9EE` |
+| License found in local source | GNU General Public License v3.0 | MIT License |
+| Default local URL | `http://localhost:8080/orangehrm/` | `http://localhost:3000/` |
+| Required runtime | Apache, PHP and MariaDB | Node.js runtime |
+| Current health path | `web/index.php/auth/login` | Root URL |
+| Credentials | Environment variables only; never committed | Environment variables only; never committed |
+
+## Local operations
+
+The root scripts are the controlled interface for selected services:
+
+```powershell
+.\start-research-apps.ps1
+.\stop-research-apps.ps1
+```
+
+The selection is controlled only by `execution.applications` in `framework/src/main/resources/framework.properties`. The UI smoke script starts selected applications, waits for readiness and stops them unless instructed otherwise.
+
+## Baseline restoration status
+
+The downloaded archives and checksums provide a recoverable baseline copy. A separate version-control tag for each application has not yet been created. This is recorded as incomplete in the source-control policy rather than treated as complete.
+
+Before any controlled source fault is introduced, the project must record the clean baseline commit or checksum, a fault-specific branch or patch identifier, the scenario ID, and a verified restore step.
