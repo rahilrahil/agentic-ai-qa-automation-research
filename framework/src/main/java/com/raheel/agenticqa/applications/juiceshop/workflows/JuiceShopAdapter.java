@@ -67,4 +67,3 @@ public final class JuiceShopAdapter implements ApplicationAdapter {
         return new AccountMenuComponent(driver, config.runtime().standardTimeoutSeconds()).isLoggedOut();
     }
 }
-

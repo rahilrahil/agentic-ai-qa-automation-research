@@ -28,4 +28,3 @@ public interface ApplicationAdapter {
 
     boolean loggedOutSessionIsReady(WebDriver driver, FrameworkConfig config);
 }
-

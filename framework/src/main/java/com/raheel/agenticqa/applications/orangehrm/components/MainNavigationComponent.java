@@ -21,4 +21,3 @@ public final class MainNavigationComponent extends BaseComponent {
         wait.clickable(PIM_LINK).click();
     }
 }
-

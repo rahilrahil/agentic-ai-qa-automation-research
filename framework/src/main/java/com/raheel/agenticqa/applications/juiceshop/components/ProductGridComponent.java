@@ -30,4 +30,3 @@ public final class ProductGridComponent extends BaseComponent {
                 .anyMatch(name -> name.contains(normalizedExpected));
     }
 }
-

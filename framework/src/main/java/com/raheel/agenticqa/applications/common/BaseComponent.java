@@ -15,4 +15,3 @@ public abstract class BaseComponent {
         this.wait = new UiWait(driver, timeoutSeconds);
     }
 }
-

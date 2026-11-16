@@ -32,4 +32,3 @@ public final class OrangeHrmLoginPage extends BasePage {
         wait.clickable(LOGIN_BUTTON).click();
     }
 }
-

@@ -63,4 +63,3 @@ public final class OrangeHrmAdapter implements ApplicationAdapter {
         return new OrangeHrmLoginPage(driver, config.runtime().standardTimeoutSeconds()).isReady();
     }
 }
-

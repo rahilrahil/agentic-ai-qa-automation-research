@@ -19,4 +19,3 @@ public abstract class BasePage {
         return driver.getCurrentUrl();
     }
 }
-

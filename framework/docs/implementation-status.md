@@ -34,6 +34,7 @@ Implemented:
 - `execution.applications` centrally selects OrangeHRM, Juice Shop, or both for server lifecycle, readiness checks and UI scenario execution from one master configuration file.
 - Application adapters isolate application-specific workflows.
 - A focused unit test verifies that each approved application resolves only through its matching shared adapter.
+- The framework adapter, Page Object and component source is version controlled in the framework repository; only the local third-party application installations remain excluded.
 - Page Objects are split into small page and component classes; Cucumber steps contain no locators.
 - OrangeHRM and Juice Shop scenarios are maintained in separate application-specific feature folders while reusing shared steps.
 - Scenario state is isolated and cleared after every UI scenario.
