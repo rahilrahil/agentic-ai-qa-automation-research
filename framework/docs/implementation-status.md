@@ -98,7 +98,7 @@ Implemented and verified for the source-fault variants that have source artifact
 - OrangeHRM employee-list and dashboard regression patch artifacts are now versioned.
 - A shared operator script applies and resets those five source variants; every activation/reset pair was exercised and returned the application repositories to clean source state.
 
-The OrangeHRM locator-drift and OrangeHRM timing variants remain unimplemented because the local 5.9 package contains compiled frontend assets but no tracked frontend source template for those UI changes. They remain explicitly unmarked rather than being invented against compiled output.
+The OrangeHRM locator-drift variant remains unimplemented because the local 5.9 package contains compiled frontend assets but no tracked frontend source template for that UI locator change. It remains explicitly unmarked rather than being invented against compiled output.
 
 ## I09 - API-use, deadline and funding tracking
 

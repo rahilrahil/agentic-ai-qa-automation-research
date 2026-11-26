@@ -29,4 +29,4 @@ The generated `frontend/dist` output was used only as build verification and was
 - `ORANGE-REGRESSION-EMPLOYEE-LIST-001`
 - `ORANGE-REGRESSION-DASHBOARD-001`
 
-The shared `invoke-controlled-source-fault.ps1` script applied and reset each of these five artifacts successfully. The two remaining catalogue entries requiring an OrangeHRM frontend locator/timing source patch are not marked complete because the local OrangeHRM 5.9 package has no tracked frontend source templates; compiled assets were not treated as source.
+The shared `invoke-controlled-source-fault.ps1` script applied and reset each of these five artifacts successfully. The remaining catalogue entry requiring an OrangeHRM frontend locator source patch is not marked complete because the local OrangeHRM 5.9 package has no tracked frontend source templates; compiled assets were not treated as source.
