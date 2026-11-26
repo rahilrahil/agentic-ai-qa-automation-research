@@ -16,8 +16,8 @@ This manifest records the approved local baselines. It does not contain password
 | Required runtime | Apache, PHP and MariaDB | Node.js runtime |
 | Current health path | `web/index.php/auth/login` | Root URL |
 | Credentials | Environment variables only; never committed | Environment variables only; never committed |
-| Local baseline Git commit | `ce0bbf2100232a6309d4eb712a273243f11f2eee` | `ac3ede45a02f142d5e64fb3cc7d1d5f88b09e61a` |
-| Local baseline Git tag | `baseline-orangehrm-5.9` | `baseline-juice-shop-20.3.0` |
+| Local baseline Git commit | `90cb2840cdf2871f9155ba8e9c187636a8df23f5` | `b3d4058939dceef99630df2d4707e5817aaf19c5` |
+| Local baseline Git tag | `baseline-complete-orangehrm-5.9` | `baseline-complete-juice-shop-20.3.0` |
 
 ## Local operations
 

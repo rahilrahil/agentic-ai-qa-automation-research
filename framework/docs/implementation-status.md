@@ -84,3 +84,15 @@ Deferred:
 
 - Evidence collection, diagnosis, risk, recovery, oracle and experimental comparison tests because their production implementations belong to later days.
 - Statistical tests and repeated-run checks until the experimental protocol is confirmed.
+
+## I07 - controlled source-fault boundary
+
+Implemented and verified for the Juice Shop locator-drift development variant:
+
+- The complete-source baseline is tagged separately from the earlier incomplete snapshot.
+- `JUICE-LOCATOR-SEARCH-APPLE-001.patch` changes the application source accessible name while the framework locator remains unchanged.
+- `invoke-juice-shop-locator-fault.ps1` applies and resets exactly one fault and verifies both states.
+- Source activation and reset were verified with production frontend builds; reset returned the application repository to a clean working tree.
+- The generated bundle was used only to verify the source build and was not edited as a fault artifact.
+
+The remaining application-specific fault variants in the catalogue require their own approved source patch or service activation and independent reset evidence; they are not marked complete by this Juice Shop locator result.

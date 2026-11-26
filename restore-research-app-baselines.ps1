@@ -14,11 +14,11 @@ $SelectedApplications = Get-SelectedResearchApplications -MasterConfigPath $Mast
 $Baselines = @{
     ORANGE_HRM = @{
         Directory = Join-Path $ResearchRoot 'applications\orangehrm-5.9'
-        Tag = 'baseline-orangehrm-5.9'
+        Tag = 'baseline-complete-orangehrm-5.9'
     }
     JUICE_SHOP = @{
         Directory = Join-Path $ResearchRoot 'applications\juice-shop-20.3.0'
-        Tag = 'baseline-juice-shop-20.3.0'
+        Tag = 'baseline-complete-juice-shop-20.3.0'
     }
 }
 
