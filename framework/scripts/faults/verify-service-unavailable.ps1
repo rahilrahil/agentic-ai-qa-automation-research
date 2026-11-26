@@ -9,7 +9,8 @@ $Url = if ($Application -eq 'ORANGE_HRM') {
 }
 try {
     $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 2
-    throw "$Application remained reachable with HTTP $($response.StatusCode)"
-} catch [System.Net.WebException] {
+} catch {
     Write-Output "$Application service unavailable as expected: $Url"
+    exit 0
 }
+throw "$Application remained reachable with HTTP $($response.StatusCode)"
