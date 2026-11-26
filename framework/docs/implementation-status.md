@@ -87,12 +87,27 @@ Deferred:
 
 ## I07 - controlled source-fault boundary
 
-Implemented and verified for the Juice Shop locator-drift development variant:
+Implemented and verified for the source-fault variants that have source artifacts:
 
 - The complete-source baseline is tagged separately from the earlier incomplete snapshot.
 - `JUICE-LOCATOR-SEARCH-APPLE-001.patch` changes the application source accessible name while the framework locator remains unchanged.
 - `invoke-juice-shop-locator-fault.ps1` applies and resets exactly one fault and verifies both states.
 - Source activation and reset were verified with production frontend builds; reset returned the application repository to a clean working tree.
 - The generated bundle was used only to verify the source build and was not edited as a fault artifact.
+- Juice Shop timing-readiness and Apple/Banana search-regression patch artifacts are now versioned.
+- OrangeHRM employee-list and dashboard regression patch artifacts are now versioned.
+- A shared operator script applies and resets those five source variants; every activation/reset pair was exercised and returned the application repositories to clean source state.
 
-The remaining application-specific fault variants in the catalogue require their own approved source patch or service activation and independent reset evidence; they are not marked complete by this Juice Shop locator result.
+The OrangeHRM locator-drift and OrangeHRM timing variants remain unimplemented because the local 5.9 package contains compiled frontend assets but no tracked frontend source template for those UI changes. They remain explicitly unmarked rather than being invented against compiled output.
+
+## I09 - API-use, deadline and funding tracking
+
+Implemented foundation:
+
+- AI request timeout, diagnosis deadline, technical retry count, response-size limit, funding limit and usage-log path are explicit in `config/ai.properties.example`.
+- The current development funding limit is recorded as USD 10.00, without claiming it is sufficient for the complete experiment.
+- Every attempted call or pre-call abstention writes a redacted JSONL usage record with timing, attempts, deadline outcome, token counts when returned and an outcome label.
+- A zero diagnosis deadline is treated as not frozen and forces abstention; this prevents an invented deadline from enabling live diagnosis.
+- `OpenAiResponsesClientPolicyTest` verifies deadline abstention and API-key non-leakage.
+
+I09 remains open until the pilot freezes the complete diagnosis deadline and technical retry policy; no live API call is enabled by this change.

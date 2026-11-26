@@ -23,6 +23,12 @@ class AiConfigurationLoaderTest {
                 ai.model=gpt-6.1-terra
                 ai.reasoningEffort=medium
                 ai.apiKey=local-test-key
+                ai.requestTimeoutSeconds=30
+                ai.diagnosisDeadlineSeconds=0
+                ai.maxTechnicalRetries=0
+                ai.maxResponseBytes=65536
+                ai.fundingLimitUsd=10.00
+                ai.usageLogPath=artifacts/results/ai-usage.jsonl
                 """);
 
         AiConfiguration result = new AiConfigurationLoader().load(config);
@@ -41,6 +47,12 @@ class AiConfigurationLoaderTest {
                 ai.provider=openai
                 ai.model=gpt-6.1-terra
                 ai.reasoningEffort=medium
+                ai.requestTimeoutSeconds=30
+                ai.diagnosisDeadlineSeconds=0
+                ai.maxTechnicalRetries=0
+                ai.maxResponseBytes=65536
+                ai.fundingLimitUsd=10.00
+                ai.usageLogPath=artifacts/results/ai-usage.jsonl
                 """);
 
         assertThatThrownBy(() -> new AiConfigurationLoader().load(config))

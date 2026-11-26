@@ -20,3 +20,13 @@
 6. The application repository returned to a clean working tree after reset.
 
 The generated `frontend/dist` output was used only as build verification and was not edited manually or used as the fault source. Fault metadata, ground truth and oracle results remain outside diagnosis-agent evidence.
+
+## Additional source variants verified
+
+- `JUICE-TIMING-SEARCH-APPLE-001`
+- `JUICE-REGRESSION-SEARCH-APPLE-001`
+- `JUICE-REGRESSION-SEARCH-BANANA-001`
+- `ORANGE-REGRESSION-EMPLOYEE-LIST-001`
+- `ORANGE-REGRESSION-DASHBOARD-001`
+
+The shared `invoke-controlled-source-fault.ps1` script applied and reset each of these five artifacts successfully. The two remaining catalogue entries requiring an OrangeHRM frontend locator/timing source patch are not marked complete because the local OrangeHRM 5.9 package has no tracked frontend source templates; compiled assets were not treated as source.

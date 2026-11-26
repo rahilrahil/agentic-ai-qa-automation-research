@@ -90,5 +90,5 @@ The framework reserves `config/ai.properties` for the future approved AI diagnos
 Copy-Item .\config\ai.properties.example .\config\ai.properties
 ```
 
-The committed template records the current model decision: OpenAI `gpt-6.1-terra` with `medium` reasoning effort. Enter only the API key in `config/ai.properties`; do not place it in `framework.properties`, feature files, Java code or Git. The configuration loader validates and redacts the key, but no AI provider call is implemented until the approved diagnosis work begins.
+The committed template records the current model decision: OpenAI `gpt-6.1-terra` with `medium` reasoning effort. Enter only the API key in `config/ai.properties`; do not place it in `framework.properties`, feature files, Java code or Git. Timeout, diagnosis deadline, technical retry count, response limit, current funding limit and usage-log path are explicit in the same ignored file. A diagnosis deadline of `0` is deliberately treated as not frozen and forces abstention; it must be selected during pilot work before live diagnosis. Each attempted call writes a redacted JSONL usage record without the API key or prompt content.
 

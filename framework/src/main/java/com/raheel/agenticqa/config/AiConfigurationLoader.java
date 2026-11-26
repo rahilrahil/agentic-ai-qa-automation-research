@@ -2,6 +2,7 @@ package com.raheel.agenticqa.config;
 
 import java.io.IOException;
 import java.io.Reader;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
@@ -30,7 +31,13 @@ public final class AiConfigurationLoader {
                 require(properties, "ai.provider"),
                 require(properties, "ai.model"),
                 require(properties, "ai.reasoningEffort"),
-                require(properties, "ai.apiKey"));
+                require(properties, "ai.apiKey"),
+                parseNonNegative(properties, "ai.requestTimeoutSeconds"),
+                parseNonNegative(properties, "ai.diagnosisDeadlineSeconds"),
+                parseNonNegative(properties, "ai.maxTechnicalRetries"),
+                parsePositive(properties, "ai.maxResponseBytes"),
+                parseMoney(properties, "ai.fundingLimitUsd"),
+                Path.of(require(properties, "ai.usageLogPath")));
     }
 
     private boolean parseBoolean(Properties properties, String key) {
@@ -47,5 +54,37 @@ public final class AiConfigurationLoader {
             throw new IllegalArgumentException(key + " is required");
         }
         return value.trim();
+    }
+
+    private int parseNonNegative(Properties properties, String key) {
+        int value = parseInt(properties, key);
+        if (value < 0) {
+            throw new IllegalArgumentException(key + " must be zero or positive");
+        }
+        return value;
+    }
+
+    private int parsePositive(Properties properties, String key) {
+        int value = parseInt(properties, key);
+        if (value <= 0) {
+            throw new IllegalArgumentException(key + " must be positive");
+        }
+        return value;
+    }
+
+    private int parseInt(Properties properties, String key) {
+        try {
+            return Integer.parseInt(require(properties, key));
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException(key + " must be an integer", exception);
+        }
+    }
+
+    private BigDecimal parseMoney(Properties properties, String key) {
+        try {
+            return new BigDecimal(require(properties, key));
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException(key + " must be a decimal amount", exception);
+        }
     }
 }
