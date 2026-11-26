@@ -50,4 +50,18 @@ class ScenarioExecutionPlanTest {
         assertThat(calls[0]).isEqualTo(RepeatExecutor.REPEAT_COUNT);
         assertThat(temporaryDirectory.toFile().listFiles()).hasSize(RepeatExecutor.REPEAT_COUNT);
     }
+
+    @Test
+    void rejectsInvalidSplitAndFreezesValidMembership() {
+        var slots = ScenarioMatrix.create(DatasetGroup.PILOT);
+        assertThat(new DatasetSplitValidator().validate(slots).valid()).isTrue();
+        var frozen = DatasetMembershipFreeze.freeze(slots);
+        frozen.verify(slots);
+
+        var invalid = new ScenarioMatrix.ScenarioSlot("HOLD-ORANGE_HRM-TIMING-01",
+                slots.get(0).application(), DatasetGroup.PILOT, slots.get(0).failureCategory(), 1);
+        assertThat(new DatasetSplitValidator().validate(java.util.List.of(invalid)).valid()).isFalse();
+        assertThatThrownBy(() -> frozen.verify(java.util.List.of(invalid)))
+                .isInstanceOf(IllegalStateException.class);
+    }
 }
