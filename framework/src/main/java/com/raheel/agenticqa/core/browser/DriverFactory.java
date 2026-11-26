@@ -2,6 +2,7 @@ package com.raheel.agenticqa.core.browser;
 
 import com.raheel.agenticqa.config.FrameworkConfig;
 import com.raheel.agenticqa.core.model.BrowserType;
+import io.github.bonigarcia.wdm.WebDriverManager;
 import org.openqa.selenium.PageLoadStrategy;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.chrome.ChromeDriver;
@@ -16,7 +17,16 @@ public final class DriverFactory {
         if (runtime.browser() != BrowserType.CHROME) {
             throw new IllegalArgumentException("Unsupported browser: " + runtime.browser());
         }
+        // WebDriverManager is the single driver-resolution mechanism for every run. Keeping
+        // resolution here prevents individual scenarios from silently selecting another driver.
+        WebDriverManager.chromedriver().setup();
         WebDriver driver = new ChromeDriver(chromeOptions(runtime));
+        try {
+            EnvironmentManifest.load().verify(((org.openqa.selenium.remote.RemoteWebDriver) driver).getCapabilities());
+        } catch (RuntimeException exception) {
+            driver.quit();
+            throw exception;
+        }
         if (runtime.maximize()) {
             // Deliberately explicit: maximize is an opt-in visible-browser mode.
             driver.manage().window().maximize();
