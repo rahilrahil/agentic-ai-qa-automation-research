@@ -57,7 +57,7 @@ Implemented:
 
 - A typed YAML schema for application, dataset group, failure category, intended action, expected result, oracle method, reset instructions, available evidence, recovery eligibility and implementation status.
 - Loader validation for duplicate identifiers, missing required text, empty prerequisite/reset lists and evidence fields.
-- Development-only OrangeHRM and Juice Shop examples, clearly separated from research data.
+- Ten development-only OrangeHRM and Juice Shop cases, one for each committed controlled fault variant, clearly separated from pilot and held-out data.
 
 Deferred:
 
@@ -79,12 +79,15 @@ Implemented:
 - Configuration-driven Cucumber selection that executes only the applications selected by `execution.applications`.
 - An explicit Cucumber exit-code assertion so a failed scenario cannot be reported as a successful Maven build.
 - Automatic browser cleanup and failure screenshot capture.
+- Development verification command checks all eight source patch artifacts, controlled environment scripts and the full framework test suite without activating a fault.
+- Development coverage tests enforce both applications across all four scored categories and require hidden ground truth.
 
 Verified:
 
 - All 15 foundation tests pass.
 - On 16 November 2026, all four controlled UI smoke scenarios passed for both applications: baseline readiness plus authenticated login, non-destructive basic flow and logout.
 - The two approved local research accounts are loaded from the ignored local configuration or environment variables. Their values are redacted from framework diagnostics and reports.
+- Card 34 verification completed with all patch checks passing and the Maven test suite passing; evidence is recorded in `docs/evidence/card-34-development-verification.md`.
 
 Deferred:
 
