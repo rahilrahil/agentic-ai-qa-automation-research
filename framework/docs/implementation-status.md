@@ -118,5 +118,17 @@ Implemented foundation:
 - Every attempted call or pre-call abstention writes a redacted JSONL usage record with timing, attempts, deadline outcome, token counts when returned and an outcome label.
 - The approved 20-second diagnosis deadline is distinct from the proposal's 10-second readiness wait; one technical retry is allowed and counted as another API attempt.
 - `OpenAiResponsesClientPolicyTest` verifies deadline abstention and API-key non-leakage.
+- The client enforces the configured diagnosis deadline across attempts, bounds each request by the remaining deadline, and retries approved technical HTTP failures (429/5xx) only within the configured retry count.
 
 I09 acceptance is complete for the approved configuration and tracking boundary. Pilot work may later validate the settings, but must record any frozen change before held-out testing.
+
+## S10 - confidence-threshold selection
+
+Implemented:
+
+- `ConfidenceThresholdSelector` implements the approved 60/70/80/90% candidate process, undefined-rate exclusion, false-healing minimisation, coverage tie-break and higher-threshold final tie-break.
+- Freeze is an explicit operation and cannot be performed from an absent measurement.
+
+Deferred by decision:
+
+- The final numeric threshold remains unfrozen until development/pilot measurements exist; no value is invented before that evidence.

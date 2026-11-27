@@ -9,6 +9,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.time.Instant;
 import java.math.BigDecimal;
@@ -51,17 +52,27 @@ public final class OpenAiResponsesClient {
         long inputTokens = 0;
         long outputTokens = 0;
         long reasoningTokens = 0;
+        long deadlineNanos = System.nanoTime()
+                + Duration.ofSeconds(configuration.diagnosisDeadlineSeconds()).toNanos();
         try {
             while (attempts <= configuration.maxTechnicalRetries()) {
                 attempts++;
+                long remainingNanos = deadlineNanos - System.nanoTime();
+                if (remainingNanos <= 0) {
+                    record(configuration, startedAt, attempts - 1, true, inputTokens, outputTokens,
+                            reasoningTokens, "diagnosis-deadline");
+                    return SafeDiagnosisParser.ParseResult.abstained("AI diagnosis deadline reached");
+                }
+                long remainingMillis = Math.max(1, Duration.ofNanos(remainingNanos).toMillis());
                 HttpRequest request = HttpRequest.newBuilder(RESPONSES_URI)
-                        .timeout(Duration.ofSeconds(configuration.requestTimeoutSeconds()))
+                        .timeout(Duration.ofMillis(Math.min(configuration.requestTimeoutSeconds() * 1000L, remainingMillis)))
                         .header("Authorization", "Bearer " + configuration.apiKey())
                         .header("Content-Type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(requestJson))
                         .build();
                 HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-                if (response.statusCode() >= 500 && attempts <= configuration.maxTechnicalRetries()) {
+                if ((response.statusCode() == 429 || response.statusCode() >= 500)
+                        && attempts <= configuration.maxTechnicalRetries()) {
                     continue;
                 }
                 if (response.statusCode() < 200 || response.statusCode() >= 300
@@ -81,6 +92,10 @@ public final class OpenAiResponsesClient {
             }
             record(configuration, startedAt, attempts, false, inputTokens, outputTokens, reasoningTokens, "retry-limit");
             return SafeDiagnosisParser.ParseResult.abstained("Technical retry limit reached");
+        } catch (HttpTimeoutException exception) {
+            record(configuration, startedAt, attempts, true, inputTokens, outputTokens, reasoningTokens,
+                    "diagnosis-deadline");
+            return SafeDiagnosisParser.ParseResult.abstained("AI diagnosis deadline reached");
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             record(configuration, startedAt, attempts, false, inputTokens, outputTokens, reasoningTokens, "interrupted");
