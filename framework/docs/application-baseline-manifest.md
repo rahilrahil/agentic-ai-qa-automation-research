@@ -14,8 +14,9 @@ This manifest records the approved local baselines. It does not contain password
 | License found in local source | GNU General Public License v3.0 | MIT License |
 | Default local URL | `http://localhost:8080/orangehrm/` | `http://localhost:3000/` |
 | Required runtime | Apache, PHP and MariaDB | Node.js runtime |
+| Local data/reset | MariaDB database `orangehrm_research`; snapshot outside Git under `framework/artifacts/baselines/` | Runtime SQLite data is restored from the application baseline between runs |
 | Current health path | `web/index.php/auth/login` | Root URL |
-| Credentials | Environment variables only; never committed | Environment variables only; never committed |
+| Credentials | Ignored local properties file or `ORANGEHRM_USERNAME`/`ORANGEHRM_PASSWORD`; never committed | Ignored local properties file or `JUICESHOP_USERNAME`/`JUICESHOP_PASSWORD`; never committed |
 | Local baseline Git commit | `90cb2840cdf2871f9155ba8e9c187636a8df23f5` | `b3d4058939dceef99630df2d4707e5817aaf19c5` |
 | Local baseline Git tag | `baseline-complete-orangehrm-5.9` | `baseline-complete-juice-shop-20.3.0` |
 
@@ -34,7 +35,7 @@ The selection is controlled only by `execution.applications` in `framework/src/m
 
 ## Baseline restoration status
 
-The downloaded archives and checksums provide a recoverable baseline copy. Each selected application now also has its own local Git repository with a signed-off initial baseline commit and an annotated version tag recorded above. The applications remain excluded from the framework repository; their local repositories are the versioned application areas.
+The downloaded archives and checksums provide a recoverable baseline copy. Each selected application now also has its own local Git repository with a signed-off initial baseline commit and an annotated version tag recorded above. The applications remain excluded from the framework repository; their local repositories are the versioned application areas. Apache and MariaDB are bound to `127.0.0.1`; Juice Shop defaults to the same host through its committed runtime hardening change.
 
 Before any controlled source fault is introduced, the project must record the clean baseline commit or checksum, a fault-specific branch or patch identifier, the scenario ID, and a verified restore step.
 

@@ -102,6 +102,15 @@ public record FrameworkConfig(
                     password);
         }
 
+        public ApplicationConfig withCredentials(String overrideUsername, String overridePassword) {
+            return new ApplicationConfig(
+                    displayName,
+                    baseUrl,
+                    healthPath,
+                    overrideUsername,
+                    overridePassword);
+        }
+
         public String healthUrl() {
             String normalizedBase = baseUrl.endsWith("/") ? baseUrl : baseUrl + "/";
             String normalizedPath = healthPath.startsWith("/") ? healthPath.substring(1) : healthPath;

@@ -1,0 +1,6 @@
+# Copy this file to framework.local.properties (ignored by Git) and enter only
+# credentials for the local synthetic research accounts.
+applications.orangeHrm.username=REPLACE_WITH_ORANGEHRM_USERNAME
+applications.orangeHrm.password=REPLACE_WITH_ORANGEHRM_PASSWORD
+applications.juiceShop.username=REPLACE_WITH_JUICESHOP_USERNAME
+applications.juiceShop.password=REPLACE_WITH_JUICESHOP_PASSWORD

@@ -36,6 +36,22 @@ class ConfigLoaderTest {
     }
 
     @Test
+    void appliesCredentialEnvironmentOverrides() {
+        ConfigLoader loader = new ConfigLoader(Map.of(
+                "ORANGEHRM_USERNAME", "env-orange-user",
+                "ORANGEHRM_PASSWORD", "env-orange-password",
+                "JUICESHOP_USERNAME", "env-juice-user",
+                "JUICESHOP_PASSWORD", "env-juice-password"), Map.of());
+
+        FrameworkConfig config = loader.load();
+
+        assertThat(config.application(ApplicationUnderTest.ORANGE_HRM).username()).isEqualTo("env-orange-user");
+        assertThat(config.application(ApplicationUnderTest.ORANGE_HRM).password()).isEqualTo("env-orange-password");
+        assertThat(config.application(ApplicationUnderTest.JUICE_SHOP).username()).isEqualTo("env-juice-user");
+        assertThat(config.application(ApplicationUnderTest.JUICE_SHOP).password()).isEqualTo("env-juice-password");
+    }
+
+    @Test
     void appliesSupportedJavaSystemPropertyOverrides() {
         ConfigLoader loader = new ConfigLoader(Map.of(), Map.of(
                 "runtime.headless", "false",

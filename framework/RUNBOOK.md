@@ -2,6 +2,11 @@
 
 This guide runs the existing OrangeHRM and OWASP Juice Shop baseline applications, then executes the current Selenium/Cucumber smoke automation. Run every command in PowerShell.
 
+Before an authenticated run, copy `framework/config/framework.local.properties.example` to
+`framework/config/framework.local.properties` and enter the local synthetic-account credentials.
+That file is ignored by Git. The four application-specific credential environment variables may
+be used instead.
+
 ## 1. Open the research root
 
 ```powershell

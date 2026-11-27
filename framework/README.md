@@ -10,7 +10,7 @@ This project is the shared Java 21, Selenium 4, JUnit 5 and Cucumber foundation 
 - Page Objects compose small UI components; step definitions never contain raw Selenium locators.
 - Assertions and independent research oracles do not belong in Page Objects.
 - Comments explain intent, safety boundaries or non-obvious design decisions rather than repeating code.
-- The two local research-account credentials are explicitly stored in `framework.properties` as requested. They must never be reused outside these local research applications or written to logs/reports.
+- Credentials are kept in the ignored `config/framework.local.properties` file (copy `framework/config/framework.local.properties.example`) or supplied through `ORANGEHRM_USERNAME`, `ORANGEHRM_PASSWORD`, `JUICESHOP_USERNAME` and `JUICESHOP_PASSWORD`. They must never be written to Git, logs or reports.
 
 ## Commands
 
@@ -70,7 +70,7 @@ Compile and package without UI tests:
 
 ## Configuration
 
-All runtime configuration is in `src/main/resources/framework.properties`. Override any listed non-secret key with a matching Java system property. `ORANGEHRM_BASE_URL` and `JUICESHOP_BASE_URL` are the supported environment-variable URL overrides. Precedence is the master properties file, then Java system property, then environment-variable URL override.
+All non-secret runtime configuration is in `src/main/resources/framework.properties`. Override any listed key with a matching Java system property. The ignored `config/framework.local.properties` file supplies local credentials, and the four credential environment variables can override it. `ORANGEHRM_BASE_URL` and `JUICESHOP_BASE_URL` are the supported environment-variable URL overrides.
 
 `execution.applications` is the single selection control for the local lifecycle and UI suite. Set it to `ORANGE_HRM`, `JUICE_SHOP`, or `ORANGE_HRM,JUICE_SHOP`. The UI script starts only the selected application services, waits only for their URLs, executes only their tagged scenarios, and stops only those services.
 

@@ -20,6 +20,7 @@ config-overrides/
 .env
 .env.*
 /framework/config/ai.properties
+/framework/config/framework.local.properties
 *.sqlite
 *.sqlite-*
 *.db

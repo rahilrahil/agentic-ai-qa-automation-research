@@ -7,6 +7,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
 import java.util.EnumSet;
@@ -17,6 +19,8 @@ import java.util.stream.Collectors;
 /** Loads and validates the version-controlled local research configuration. */
 public final class ConfigLoader {
     private static final String DEFAULT_RESOURCE = "framework.properties";
+    private static final String LOCAL_CONFIG_PROPERTY = "framework.localConfig";
+    private static final String LOCAL_CONFIG_ENVIRONMENT = "FRAMEWORK_LOCAL_CONFIG";
     private static final Set<String> OVERRIDABLE_KEYS = Set.of(
             "runtime.browser",
             "runtime.headless",
@@ -58,6 +62,7 @@ public final class ConfigLoader {
 
     public FrameworkConfig load() {
         Properties properties = readClasspath(DEFAULT_RESOURCE);
+        loadLocalConfiguration(properties);
 
         // Matching -D keys provide controlled overrides without modifying the source file.
         for (String key : OVERRIDABLE_KEYS) {
@@ -67,6 +72,21 @@ public final class ConfigLoader {
             }
         }
         return applyEnvironmentOverrides(toFrameworkConfig(properties));
+    }
+
+    /** Loads the ignored local file so credentials never need to live in Git. */
+    private void loadLocalConfiguration(Properties properties) {
+        String configuredPath = systemProperties.getOrDefault(LOCAL_CONFIG_PROPERTY,
+                environment.getOrDefault(LOCAL_CONFIG_ENVIRONMENT, "config/framework.local.properties"));
+        Path path = Path.of(configuredPath);
+        if (!Files.isRegularFile(path)) {
+            return;
+        }
+        try (InputStream input = Files.newInputStream(path)) {
+            properties.putAll(read(input));
+        } catch (IOException exception) {
+            throw new IllegalArgumentException("Unable to read local framework configuration", exception);
+        }
     }
 
     Properties read(InputStream source) {
@@ -123,6 +143,8 @@ public final class ConfigLoader {
                 source.applications().orangeHrm(), "ORANGEHRM_BASE_URL");
         FrameworkConfig.ApplicationConfig juice = overrideUrl(
                 source.applications().juiceShop(), "JUICESHOP_BASE_URL");
+        orange = overrideCredentials(orange, "ORANGEHRM_USERNAME", "ORANGEHRM_PASSWORD");
+        juice = overrideCredentials(juice, "JUICESHOP_USERNAME", "JUICESHOP_PASSWORD");
         return new FrameworkConfig(
                 source.runtime(),
                 source.execution(),
@@ -134,6 +156,13 @@ public final class ConfigLoader {
             FrameworkConfig.ApplicationConfig original, String variable) {
         String value = environment.get(variable);
         return value == null || value.isBlank() ? original : original.withBaseUrl(value);
+    }
+
+    private FrameworkConfig.ApplicationConfig overrideCredentials(
+            FrameworkConfig.ApplicationConfig original, String usernameVariable, String passwordVariable) {
+        String username = environment.getOrDefault(usernameVariable, original.username());
+        String password = environment.getOrDefault(passwordVariable, original.password());
+        return original.withCredentials(username, password);
     }
 
     private BrowserType parseBrowser(Properties source, String key) {

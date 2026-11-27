@@ -12,6 +12,12 @@ Implemented:
 - Separate local Git baseline repositories with signed-off clean commits and annotated version tags for OrangeHRM 5.9 and OWASP Juice Shop 20.3.0.
 - A baseline-only restore workflow that first refuses active/uncommitted application changes, then restores and verifies the selected tagged baselines after smoke execution.
 
+Card 02 follow-up implementation:
+
+- Framework credentials now come only from the ignored local properties file or environment variables; the tracked master file contains no credential values.
+- OrangeHRM's installed `orangehrm_research` MariaDB database has an ignored snapshot/restore script and snapshot path.
+- Apache, MariaDB and Juice Shop are bound to `127.0.0.1` for the local-only setup.
+
 Card 02 acceptance evidence:
 
 - The approved pair, exact versions, licences, archive checksums, source directories, URLs and local runtimes are recorded in the baseline manifest.
