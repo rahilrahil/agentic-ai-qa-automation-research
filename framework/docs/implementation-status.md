@@ -132,3 +132,19 @@ Implemented:
 Deferred by decision:
 
 - The final numeric threshold remains unfrozen until development/pilot measurements exist; no value is invented before that evidence.
+
+## Cards 19, 21, 22 and 35 - pilot prerequisites
+
+Implemented foundation:
+
+- FourFactorRiskRubric and RiskAssessment validate the four 0–2 factors, calculate the approved bands and return UNKNOWN when supporting evidence is missing.
+- BoundedRecoveryExecutor limits recovery to one approved locator/timing action and enforces the 10-second timing boundary, LOW-risk gate and one-action hard stop.
+- IndependentOracleRegistry keeps fixed scenario checks separate and preserves UNKNOWN when no independent check is available.
+- PilotExecutionCoordinator accepts pilot slots only and persists five independent repeat records per supplied slot.
+
+Still required before these cards can be marked Done:
+
+- Connect risk scores to the stored run/result schema.
+- Connect recovery to real locator uniqueness, readiness retry, verifier and independent oracle callbacks.
+- Add application-specific independent oracles for every primary scenario.
+- Execute the pilot with real approved cases and record reset success, oracle outcomes, evidence availability, incomplete causes, false-healing rates and threshold coverage.
