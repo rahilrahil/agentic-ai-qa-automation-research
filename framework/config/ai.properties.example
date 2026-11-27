@@ -7,10 +7,10 @@ ai.reasoningEffort=medium
 ai.apiKey=PASTE_YOUR_API_KEY_HERE
 # Existing bounded client settings are explicit rather than hard-coded.
 ai.requestTimeoutSeconds=30
-# 0 means the complete diagnosis deadline is not frozen yet; the client must abstain.
-ai.diagnosisDeadlineSeconds=0
-# Conservative default until the technical retry rule is frozen.
-ai.maxTechnicalRetries=0
+# Approved internal execution setting: complete diagnosis must finish within 20 seconds.
+ai.diagnosisDeadlineSeconds=20
+# Approved internal execution setting: one retry is allowed for a technical API failure.
+ai.maxTechnicalRetries=1
 ai.maxResponseBytes=65536
 # Current development top-up recorded by the researcher; top-up decisions stay external.
 ai.fundingLimitUsd=10.00

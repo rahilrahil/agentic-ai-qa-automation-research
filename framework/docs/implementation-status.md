@@ -107,7 +107,7 @@ Implemented foundation:
 - AI request timeout, diagnosis deadline, technical retry count, response-size limit, funding limit and usage-log path are explicit in `config/ai.properties.example`.
 - The current development funding limit is recorded as USD 10.00, without claiming it is sufficient for the complete experiment.
 - Every attempted call or pre-call abstention writes a redacted JSONL usage record with timing, attempts, deadline outcome, token counts when returned and an outcome label.
-- A zero diagnosis deadline is treated as not frozen and forces abstention; this prevents an invented deadline from enabling live diagnosis.
+- The approved 20-second diagnosis deadline is distinct from the proposal's 10-second readiness wait; one technical retry is allowed and counted as another API attempt.
 - `OpenAiResponsesClientPolicyTest` verifies deadline abstention and API-key non-leakage.
 
-I09 remains open until the pilot freezes the complete diagnosis deadline and technical retry policy; no live API call is enabled by this change.
+I09 acceptance is complete for the approved configuration and tracking boundary. Pilot work may later validate the settings, but must record any frozen change before held-out testing.

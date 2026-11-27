@@ -4,4 +4,4 @@ The local AI configuration records the current development funding limit (`10.00
 
 The diagnosis client records one redacted JSONL record for every attempted call or explicit abstention. A record includes start/end time, latency, attempt count, deadline outcome, input/output/reasoning token counts when the provider returns them, an optional cost field and an outcome label. It never stores the API key, prompt, model response or fault metadata.
 
-`ai.diagnosisDeadlineSeconds=0` is an intentional unresolved setting: the proposal/supervisor record requires the complete diagnosis deadline to be selected during pilot work. While it is zero, the client records `deadline-not-configured` and abstains before making a network call. No deadline value is invented here.
+The approved internal execution settings are `ai.diagnosisDeadlineSeconds=20` and `ai.maxTechnicalRetries=1`. A technical retry counts as another API attempt and is included in the usage record. The proposal's separate 10-second readiness wait remains unchanged.
