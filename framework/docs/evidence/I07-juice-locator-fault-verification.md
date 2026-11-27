@@ -28,5 +28,6 @@ The generated `frontend/dist` output was used only as build verification and was
 - `JUICE-REGRESSION-SEARCH-BANANA-001`
 - `ORANGE-REGRESSION-EMPLOYEE-LIST-001`
 - `ORANGE-REGRESSION-DASHBOARD-001`
+- `ORANGE-LOCATOR-EMPLOYEE-LIST-001`
 
 The shared `invoke-controlled-source-fault.ps1` script applied and reset these artifacts successfully, including `ORANGE-LOCATOR-EMPLOYEE-LIST-001` against the tracked OrangeHRM employee page source. The OrangeHRM patch changes only the table class; the framework continues to target the baseline class, so the authenticated employee-list flow exposes the controlled locator drift. Compiled assets were not used as fault artifacts.
