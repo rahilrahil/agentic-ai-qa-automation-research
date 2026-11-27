@@ -46,10 +46,10 @@ Implemented:
 - Scenario state is isolated and cleared after every UI scenario.
 - Evidence, agent, safety, recovery, oracle, experiment and reporting boundaries are defined as contracts only.
 
-Not implemented in this batch:
+Remaining later-stage work:
 
-- Failure injection, LLM calls, diagnosis logic, risk scoring, recovery execution and experiments.
-- Those stages must not begin before their prerequisite cards and supervisor decisions are complete.
+- Full agent orchestration, risk/recovery decisions and experimental comparisons remain separate from the completed foundation boundaries.
+- These stages must not begin before their prerequisite cards and supervisor decisions are complete.
 
 ## Card 14 - scenario register
 
@@ -75,7 +75,7 @@ Implemented:
 - OrangeHRM flow: authenticate, open the PIM employee list, verify it, and log out.
 - Juice Shop flow: authenticate, search for Apple products, verify results, and log out.
 - Configuration-based local research-account credentials with redacted diagnostic output.
-- A separate, Git-ignored AI configuration file with a tracked `gpt-6.1-terra` / medium-reasoning template and redacting loader contract; no AI provider client is enabled.
+- A separate, Git-ignored AI configuration file with a tracked `gpt-6.1-terra` / medium-reasoning template, redacting loader contract and Responses API client boundary.
 - Configuration-driven Cucumber selection that executes only the applications selected by `execution.applications`.
 - An explicit Cucumber exit-code assertion so a failed scenario cannot be reported as a successful Maven build.
 - Automatic browser cleanup and failure screenshot capture.
@@ -84,7 +84,7 @@ Verified:
 
 - All 15 foundation tests pass.
 - On 16 November 2026, all four controlled UI smoke scenarios passed for both applications: baseline readiness plus authenticated login, non-destructive basic flow and logout.
-- The two approved local research accounts are centrally stored in `framework.properties` as requested. Their values are redacted from framework diagnostics and reports.
+- The two approved local research accounts are loaded from the ignored local configuration or environment variables. Their values are redacted from framework diagnostics and reports.
 
 Deferred:
 

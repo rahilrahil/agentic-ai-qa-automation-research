@@ -1,6 +1,6 @@
 # Agentic AI QA Research Framework
 
-This project is the shared Java 21, Selenium 4, JUnit 5 and Cucumber foundation for OrangeHRM and OWASP Juice Shop. It implements the shared architecture plus the currently safe portions of Trello cards 14 and 34. Failure injection, AI diagnosis, safety decisions and experimental comparisons remain intentionally outside this implementation batch.
+This project is the shared Java 21, Selenium 4, JUnit 5 and Cucumber framework for OrangeHRM and OWASP Juice Shop. The completed foundation, controlled fault boundary, evidence budget, scenario/repeat records, dataset separation, AI client boundary, environment reset and local-source boundary are implemented. Full pilot execution, risk/recovery decisions and held-out experiments remain later research stages.
 
 ## Design rules
 
@@ -60,7 +60,7 @@ Before it starts services, this baseline-only smoke script verifies that every s
 .\restore-research-app-baselines.ps1 -Mode Restore
 ```
 
-The UI suite covers baseline availability plus login, logout and one non-destructive basic flow for each application. The local research-account credentials are read from `framework.properties`; the framework redacts them from diagnostic output and test reports.
+The UI suite covers baseline availability plus login, logout and one non-destructive basic flow for each application. Credentials are read from the ignored local configuration or environment variables; the framework redacts them from diagnostic output and test reports.
 
 Compile and package without UI tests:
 
