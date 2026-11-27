@@ -1,53 +1,132 @@
 scenarios:
-  - id: DEV-ORANGEHRM-REGISTRY-001
+  # Development-only cases exercise the committed reversible fault variants.
+  - id: DEV-ORANGEHRM-LOCATOR-DRIFT-001
     application: ORANGE_HRM
     datasetGroup: DEVELOPMENT
     failureCategory: LOCATOR_DRIFT
-    title: Development-only OrangeHRM registry example
-    preconditions:
-      - OrangeHRM baseline is available
-    intendedAction:
-      container: Login form
-      target: Username field
-      action: Enter synthetic username
-    expectedResult: The username is accepted by the baseline login form
-    oracleMethod: Development placeholder; no research oracle is executed
-    resetInstructions:
-      - Clear the login form
-    evidenceAvailability:
-      failedStep: true
-      stackTrace: true
-      dom: true
-      accessibility: true
-      screenshot: true
-      environmentStatus: true
-      recentRunHistory: false
+    title: OrangeHRM employee-list locator drift development case
+    preconditions: [OrangeHRM baseline and authenticated employee-list flow are available]
+    intendedAction: {container: Employee list, target: employee table, action: Open employee list and observe records}
+    expectedResult: Employee list remains available while the framework locator no longer matches
+    oracleMethod: Independent clean-baseline employee-list outcome check
+    resetInstructions: [Reverse patch, restore database snapshot, restart service, run baseline smoke]
+    evidenceAvailability: {failedStep: true, stackTrace: true, dom: true, accessibility: true, screenshot: true, environmentStatus: true, recentRunHistory: true}
     recoveryEligible: true
     implementationStatus: DRAFT
-
-  - id: DEV-JUICESHOP-REGISTRY-001
+  - id: DEV-ORANGEHRM-TIMING-001
+    application: ORANGE_HRM
+    datasetGroup: DEVELOPMENT
+    failureCategory: TIMING
+    title: OrangeHRM login readiness delay development case
+    preconditions: [OrangeHRM baseline login flow is available]
+    intendedAction: {container: Login page, target: page readiness, action: Load login page and authenticate}
+    expectedResult: Login behaviour remains unchanged while configured readiness delay is observed
+    oracleMethod: Independent readiness and login outcome check against clean baseline
+    resetInstructions: [Reverse timing patch, remove delay setting, restart service, run baseline smoke]
+    evidenceAvailability: {failedStep: true, stackTrace: true, dom: true, accessibility: true, screenshot: true, environmentStatus: true, recentRunHistory: true}
+    recoveryEligible: true
+    implementationStatus: DRAFT
+  - id: DEV-ORANGEHRM-ENVIRONMENT-FAILURE-001
+    application: ORANGE_HRM
+    datasetGroup: DEVELOPMENT
+    failureCategory: ENVIRONMENT_FAILURE
+    title: OrangeHRM service-unavailable development case
+    preconditions: [OrangeHRM baseline service and health URL are available]
+    intendedAction: {container: OrangeHRM service, target: health URL, action: Run authenticated basic flow}
+    expectedResult: Service is unavailable during the controlled window
+    oracleMethod: Independent service-health check and clean-baseline smoke check
+    resetInstructions: [Restart services, verify health URL, start fresh browser, run baseline smoke]
+    evidenceAvailability: {failedStep: true, stackTrace: true, dom: true, accessibility: true, screenshot: true, environmentStatus: true, recentRunHistory: true}
+    recoveryEligible: false
+    implementationStatus: DRAFT
+  - id: DEV-ORANGEHRM-GENUINE-REGRESSION-001
+    application: ORANGE_HRM
+    datasetGroup: DEVELOPMENT
+    failureCategory: GENUINE_REGRESSION
+    title: OrangeHRM employee-list empty-result development case
+    preconditions: [OrangeHRM baseline employee-list flow shows records]
+    intendedAction: {container: Employee list, target: employee records, action: Open employee list and observe records}
+    expectedResult: Employee list opens successfully but intentionally shows no employee records
+    oracleMethod: Independent employee-list record comparison with clean baseline
+    resetInstructions: [Reverse source patch, restore database snapshot, restart service, run baseline smoke]
+    evidenceAvailability: {failedStep: true, stackTrace: true, dom: true, accessibility: true, screenshot: true, environmentStatus: true, recentRunHistory: true}
+    recoveryEligible: false
+    implementationStatus: DRAFT
+  - id: DEV-ORANGEHRM-GENUINE-REGRESSION-DASHBOARD-001
+    application: ORANGE_HRM
+    datasetGroup: DEVELOPMENT
+    failureCategory: GENUINE_REGRESSION
+    title: OrangeHRM dashboard incorrect-summary development case
+    preconditions: [OrangeHRM baseline dashboard flow shows the expected authenticated summary]
+    intendedAction: {container: Dashboard, target: action summary, action: Open dashboard and observe the summary}
+    expectedResult: Dashboard opens but the expected authenticated summary is intentionally incomplete
+    oracleMethod: Independent dashboard outcome comparison with clean baseline
+    resetInstructions: [Reverse source patch, restore database snapshot, restart service, run baseline smoke]
+    evidenceAvailability: {failedStep: true, stackTrace: true, dom: true, accessibility: true, screenshot: true, environmentStatus: true, recentRunHistory: true}
+    recoveryEligible: false
+    implementationStatus: DRAFT
+  - id: DEV-JUICESHOP-LOCATOR-DRIFT-001
+    application: JUICE_SHOP
+    datasetGroup: DEVELOPMENT
+    failureCategory: LOCATOR_DRIFT
+    title: Juice Shop search locator drift development case
+    preconditions: [Juice Shop baseline Apple search flow is available]
+    intendedAction: {container: Product search, target: search control, action: Search for Apple and observe results}
+    expectedResult: Search behaviour remains available while the selected UI locator changes
+    oracleMethod: Independent Apple-search outcome check against clean baseline
+    resetInstructions: [Reverse source patch, restore baseline data, restart service, run baseline smoke]
+    evidenceAvailability: {failedStep: true, stackTrace: true, dom: true, accessibility: true, screenshot: true, environmentStatus: true, recentRunHistory: true}
+    recoveryEligible: true
+    implementationStatus: DRAFT
+  - id: DEV-JUICESHOP-TIMING-001
     application: JUICE_SHOP
     datasetGroup: DEVELOPMENT
     failureCategory: TIMING
-    title: Development-only Juice Shop registry example
-    preconditions:
-      - Juice Shop baseline is available
-    intendedAction:
-      container: Product grid
-      target: Product cards
-      action: Observe loaded products
-    expectedResult: At least one product card is visible
-    oracleMethod: Development placeholder; no research oracle is executed
-    resetInstructions:
-      - Reload the baseline application
-    evidenceAvailability:
-      failedStep: true
-      stackTrace: true
-      dom: true
-      accessibility: true
-      screenshot: true
-      environmentStatus: true
-      recentRunHistory: false
+    title: Juice Shop search readiness delay development case
+    preconditions: [Juice Shop baseline Apple search flow is available]
+    intendedAction: {container: Product search, target: Apple results, action: Search for Apple and observe products}
+    expectedResult: Product data remains unchanged while configured readiness delay is observed
+    oracleMethod: Independent readiness and Apple-search outcome check against clean baseline
+    resetInstructions: [Reverse timing patch, remove delay setting, restart service, run baseline smoke]
+    evidenceAvailability: {failedStep: true, stackTrace: true, dom: true, accessibility: true, screenshot: true, environmentStatus: true, recentRunHistory: true}
     recoveryEligible: true
     implementationStatus: DRAFT
-
+  - id: DEV-JUICESHOP-ENVIRONMENT-FAILURE-001
+    application: JUICE_SHOP
+    datasetGroup: DEVELOPMENT
+    failureCategory: ENVIRONMENT_FAILURE
+    title: Juice Shop service-unavailable development case
+    preconditions: [Juice Shop baseline service and health URL are available]
+    intendedAction: {container: Juice Shop service, target: health URL, action: Run authenticated basic flow}
+    expectedResult: Service is unavailable during the controlled window
+    oracleMethod: Independent service-health check and clean-baseline smoke check
+    resetInstructions: [Restart service, verify health URL, start fresh browser, run baseline smoke]
+    evidenceAvailability: {failedStep: true, stackTrace: true, dom: true, accessibility: true, screenshot: true, environmentStatus: true, recentRunHistory: true}
+    recoveryEligible: false
+    implementationStatus: DRAFT
+  - id: DEV-JUICESHOP-GENUINE-REGRESSION-APPLE-001
+    application: JUICE_SHOP
+    datasetGroup: DEVELOPMENT
+    failureCategory: GENUINE_REGRESSION
+    title: Juice Shop Apple empty-result development case
+    preconditions: [Juice Shop baseline Apple search returns the expected product]
+    intendedAction: {container: Product search, target: Apple result, action: Search for Apple and observe results}
+    expectedResult: Search works but expected Apple product result is intentionally empty
+    oracleMethod: Independent Apple-search result comparison with clean baseline
+    resetInstructions: [Reverse source patch, restore baseline data, restart service, run baseline smoke]
+    evidenceAvailability: {failedStep: true, stackTrace: true, dom: true, accessibility: true, screenshot: true, environmentStatus: true, recentRunHistory: true}
+    recoveryEligible: false
+    implementationStatus: DRAFT
+  - id: DEV-JUICESHOP-GENUINE-REGRESSION-BANANA-001
+    application: JUICE_SHOP
+    datasetGroup: DEVELOPMENT
+    failureCategory: GENUINE_REGRESSION
+    title: Juice Shop Banana incorrect-result development case
+    preconditions: [Juice Shop baseline Banana search returns the expected product]
+    intendedAction: {container: Product search, target: Banana result, action: Search for Banana and observe results}
+    expectedResult: Search works but expected Banana result is intentionally incorrect
+    oracleMethod: Independent Banana-search result comparison with clean baseline
+    resetInstructions: [Reverse source patch, restore baseline data, restart service, run baseline smoke]
+    evidenceAvailability: {failedStep: true, stackTrace: true, dom: true, accessibility: true, screenshot: true, environmentStatus: true, recentRunHistory: true}
+    recoveryEligible: false
+    implementationStatus: DRAFT

@@ -16,7 +16,7 @@ if (-not (Test-Path -LiteralPath $PatchPath)) {
 }
 
 if ($Mode -eq 'Activate') {
-    & git -C $ApplicationRoot apply --ignore-whitespace --check $PatchPath
+    & git -C $ApplicationRoot apply --ignore-whitespace --recount --unidiff-zero --check $PatchPath
     if ($LASTEXITCODE -ne 0) {
         throw 'Fault patch cannot be applied to the clean Juice Shop source baseline.'
     }
@@ -31,7 +31,7 @@ if ($Mode -eq 'Activate') {
     exit 0
 }
 
-& git -C $ApplicationRoot apply --ignore-whitespace --reverse --check $PatchPath
+& git -C $ApplicationRoot apply --ignore-whitespace --recount --unidiff-zero --reverse --check $PatchPath
 if ($LASTEXITCODE -ne 0) {
     throw 'Fault patch cannot be reversed; the application source is not in the expected activated state.'
 }

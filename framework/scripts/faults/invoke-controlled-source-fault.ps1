@@ -38,7 +38,7 @@ if (-not (Test-Path -LiteralPath $PatchPath)) {
 }
 
 if ($Mode -eq 'Activate') {
-    & git -C $ApplicationRoot apply --ignore-whitespace --check $PatchPath
+    & git -C $ApplicationRoot apply --ignore-whitespace --recount --unidiff-zero --check $PatchPath
     if ($LASTEXITCODE -ne 0) { throw "Cannot apply $FaultId to the clean application baseline." }
     & git -C $ApplicationRoot apply --ignore-whitespace $PatchPath
     if ($LASTEXITCODE -ne 0) { throw "Activation failed for $FaultId." }
@@ -46,7 +46,7 @@ if ($Mode -eq 'Activate') {
     exit 0
 }
 
-& git -C $ApplicationRoot apply --ignore-whitespace --reverse --check $PatchPath
+& git -C $ApplicationRoot apply --ignore-whitespace --recount --unidiff-zero --reverse --check $PatchPath
 if ($LASTEXITCODE -ne 0) { throw "Cannot reset $FaultId because the expected activated source is not present." }
 & git -C $ApplicationRoot apply --ignore-whitespace --reverse $PatchPath
 if ($LASTEXITCODE -ne 0) { throw "Reset failed for $FaultId." }
