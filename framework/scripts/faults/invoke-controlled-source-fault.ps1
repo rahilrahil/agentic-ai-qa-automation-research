@@ -7,6 +7,7 @@ param(
         'JUICE-TIMING-SEARCH-APPLE-001',
         'JUICE-REGRESSION-SEARCH-APPLE-001',
         'JUICE-REGRESSION-SEARCH-BANANA-001',
+        'ORANGE-LOCATOR-EMPLOYEE-LIST-001',
         'ORANGE-TIMING-LOGIN-001',
         'ORANGE-REGRESSION-EMPLOYEE-LIST-001',
         'ORANGE-REGRESSION-DASHBOARD-001')]
@@ -26,6 +27,7 @@ $SourcePath = switch ($FaultId) {
     'JUICE-TIMING-SEARCH-APPLE-001' { 'routes\search.ts' }
     'JUICE-REGRESSION-SEARCH-APPLE-001' { 'routes\search.ts' }
     'JUICE-REGRESSION-SEARCH-BANANA-001' { 'routes\search.ts' }
+    'ORANGE-LOCATOR-EMPLOYEE-LIST-001' { 'src\client\src\orangehrmPimPlugin\pages\employee\Employee.vue' }
     'ORANGE-TIMING-LOGIN-001' { 'web\index.php' }
     'ORANGE-REGRESSION-EMPLOYEE-LIST-001' { 'src\plugins\orangehrmPimPlugin\Api\EmployeeAPI.php' }
     'ORANGE-REGRESSION-DASHBOARD-001' { 'src\plugins\orangehrmDashboardPlugin\Api\EmployeeActionSummaryAPI.php' }

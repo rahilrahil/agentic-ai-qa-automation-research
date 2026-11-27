@@ -98,7 +98,7 @@ Implemented and verified for the source-fault variants that have source artifact
 - OrangeHRM employee-list and dashboard regression patch artifacts are now versioned.
 - A shared operator script applies and resets those five source variants; every activation/reset pair was exercised and returned the application repositories to clean source state.
 
-The OrangeHRM locator-drift variant remains unimplemented because the local 5.9 package contains compiled frontend assets but no tracked frontend source template for that UI locator change. It remains explicitly unmarked rather than being invented against compiled output.
+OrangeHRM locator drift is implemented against the tracked `src/client/src/orangehrmPimPlugin/pages/employee/Employee.vue` source. The patch changes only the employee-list table class while page behaviour remains unchanged; the framework page object intentionally keeps the baseline class locator so the controlled drift is observable.
 
 ## I09 - API-use, deadline and funding tracking
 

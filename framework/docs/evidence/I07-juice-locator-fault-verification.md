@@ -29,4 +29,4 @@ The generated `frontend/dist` output was used only as build verification and was
 - `ORANGE-REGRESSION-EMPLOYEE-LIST-001`
 - `ORANGE-REGRESSION-DASHBOARD-001`
 
-The shared `invoke-controlled-source-fault.ps1` script applied and reset each of these five artifacts successfully. The remaining catalogue entry requiring an OrangeHRM frontend locator source patch is not marked complete because the local OrangeHRM 5.9 package has no tracked frontend source templates; compiled assets were not treated as source.
+The shared `invoke-controlled-source-fault.ps1` script applied and reset these artifacts successfully, including `ORANGE-LOCATOR-EMPLOYEE-LIST-001` against the tracked OrangeHRM employee page source. The OrangeHRM patch changes only the table class; the framework continues to target the baseline class, so the authenticated employee-list flow exposes the controlled locator drift. Compiled assets were not used as fault artifacts.
