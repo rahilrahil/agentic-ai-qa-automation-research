@@ -3,7 +3,7 @@ variants:
     application: ORANGE_HRM
     category: LOCATOR_DRIFT
     testedFlow: authenticated employee-list basic flow
-    activationArtifact: applications/orangehrm-5.9/faults/ORANGE-LOCATOR-EMPLOYEE-LIST-001.patch
+    activationArtifact: framework/faults/ORANGE-LOCATOR-EMPLOYEE-LIST-001.patch
     verificationStep: employee-list flow fails while the intended employee-list behaviour remains available
     resetProcedure: restore OrangeHRM source baseline and database snapshot, restart service, run baseline smoke
     oracleProcedure: independent employee-list outcome check against clean baseline
@@ -12,7 +12,7 @@ variants:
     application: ORANGE_HRM
     category: TIMING
     testedFlow: OrangeHRM login readiness flow
-    activationArtifact: applications/orangehrm-5.9/faults/ORANGE-TIMING-LOGIN-001.patch
+    activationArtifact: framework/faults/ORANGE-TIMING-LOGIN-001.patch
     verificationStep: configured readiness delay is observed without changing page behaviour
     resetProcedure: remove delay patch, restore source/data baseline, restart service, run baseline smoke
     oracleProcedure: independent readiness and login outcome check against clean baseline
@@ -30,7 +30,7 @@ variants:
     application: ORANGE_HRM
     category: GENUINE_REGRESSION
     testedFlow: authenticated employee-list flow
-    activationArtifact: applications/orangehrm-5.9/faults/ORANGE-REGRESSION-EMPLOYEE-LIST-001.patch
+    activationArtifact: framework/faults/ORANGE-REGRESSION-EMPLOYEE-LIST-001.patch
     verificationStep: employee-list page opens but intentionally returns no employee records
     resetProcedure: remove source patch, restore database snapshot, restart service, run baseline smoke
     oracleProcedure: independent oracle compares employee-list records with clean baseline
@@ -39,7 +39,7 @@ variants:
     application: ORANGE_HRM
     category: GENUINE_REGRESSION
     testedFlow: authenticated dashboard/navigation flow
-    activationArtifact: applications/orangehrm-5.9/faults/ORANGE-REGRESSION-DASHBOARD-001.patch
+    activationArtifact: framework/faults/ORANGE-REGRESSION-DASHBOARD-001.patch
     verificationStep: dashboard opens but an expected authenticated summary is intentionally incorrect
     resetProcedure: remove source patch, restore database snapshot, restart service, run baseline smoke
     oracleProcedure: independent oracle compares dashboard outcome with clean baseline
@@ -48,7 +48,7 @@ variants:
     application: JUICE_SHOP
     category: LOCATOR_DRIFT
     testedFlow: authenticated Apple product search flow
-    activationArtifact: applications/juice-shop-20.3.0/faults/JUICE-LOCATOR-SEARCH-APPLE-001.patch
+    activationArtifact: framework/faults/JUICE-LOCATOR-SEARCH-APPLE-001.patch
     verificationStep: search behaviour remains available while the selected UI locator changes
     resetProcedure: restore Juice Shop source baseline and data files, restart service, run baseline smoke
     oracleProcedure: independent Apple-search outcome check against clean baseline
@@ -57,7 +57,7 @@ variants:
     application: JUICE_SHOP
     category: TIMING
     testedFlow: authenticated Apple product search flow
-    activationArtifact: applications/juice-shop-20.3.0/faults/JUICE-TIMING-SEARCH-APPLE-001.patch
+    activationArtifact: framework/faults/JUICE-TIMING-SEARCH-APPLE-001.patch
     verificationStep: configured product-readiness delay is observed without changing product data
     resetProcedure: remove delay patch, restore source/data baseline, restart service, run baseline smoke
     oracleProcedure: independent readiness and Apple-search outcome check
@@ -75,7 +75,7 @@ variants:
     application: JUICE_SHOP
     category: GENUINE_REGRESSION
     testedFlow: authenticated Apple product search flow
-    activationArtifact: applications/juice-shop-20.3.0/faults/JUICE-REGRESSION-SEARCH-APPLE-001.patch
+    activationArtifact: framework/faults/JUICE-REGRESSION-SEARCH-APPLE-001.patch
     verificationStep: search action works but the expected Apple product result is intentionally empty
     resetProcedure: remove source patch, restore Juice Shop data files, restart service, run baseline smoke
     oracleProcedure: independent oracle compares Apple-search result with clean baseline
@@ -84,7 +84,7 @@ variants:
     application: JUICE_SHOP
     category: GENUINE_REGRESSION
     testedFlow: authenticated Banana product search flow
-    activationArtifact: applications/juice-shop-20.3.0/faults/JUICE-REGRESSION-SEARCH-BANANA-001.patch
+    activationArtifact: framework/faults/JUICE-REGRESSION-SEARCH-BANANA-001.patch
     verificationStep: search action works but the expected Banana product result is intentionally incorrect
     resetProcedure: remove source patch, restore Juice Shop data files, restart service, run baseline smoke
     oracleProcedure: independent oracle compares Banana-search result with clean baseline

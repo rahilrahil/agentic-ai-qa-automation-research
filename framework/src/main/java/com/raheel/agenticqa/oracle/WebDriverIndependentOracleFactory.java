@@ -1,0 +1,149 @@
+package com.raheel.agenticqa.oracle;
+
+import com.raheel.agenticqa.applications.juiceshop.pages.JuiceShopHomePage;
+import com.raheel.agenticqa.config.FrameworkConfig;
+import com.raheel.agenticqa.scenarios.registry.ScenarioDefinition;
+import org.openqa.selenium.By;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.TimeoutException;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+
+/** Builds fixed, application-specific postcondition checks outside the agent evidence boundary. */
+public final class WebDriverIndependentOracleFactory {
+    private WebDriverIndependentOracleFactory() { }
+
+    public static IndependentOracleRegistry forCurrentBrowser(WebDriver driver, FrameworkConfig config) {
+        int timeout = config.runtime().standardTimeoutSeconds();
+        Map<String, Supplier<OracleResult>> checks = new LinkedHashMap<>();
+        checks.put("PILOT-JUICESHOP-LOCATOR-SEARCH-APPLE-001", () -> juiceSearch(driver, timeout, "Apple"));
+        checks.put("PILOT-JUICESHOP-TIMING-SEARCH-APPLE-001", () -> juiceSearch(driver, timeout, "Apple"));
+        checks.put("PILOT-JUICESHOP-REGRESSION-SEARCH-APPLE-001", () -> juiceEmptySearch(driver, timeout, "Apple"));
+        checks.put("PILOT-JUICESHOP-BASELINE-SEARCH-APPLE-001", () -> juiceSearch(driver, timeout, "Apple"));
+        checks.put("PILOT-JUICESHOP-REGRESSION-SEARCH-BANANA-001", () -> juiceSearch(driver, timeout, "Banana"));
+        checks.put("PILOT-JUICESHOP-ENVIRONMENT-SERVICE-001",
+                () -> serviceHealth(config.applications().juiceShop().healthUrl()));
+        checks.put("PILOT-ORANGEHRM-LOCATOR-EMPLOYEE-LIST-001", () -> orangeEmployeeList(driver, timeout));
+        checks.put("PILOT-ORANGEHRM-TIMING-LOGIN-001", () -> orangeLoginReadiness(driver));
+        checks.put("PILOT-ORANGEHRM-REGRESSION-EMPLOYEE-LIST-001", () -> orangeEmployeeList(driver, timeout));
+        checks.put("PILOT-ORANGEHRM-REGRESSION-DASHBOARD-001", () -> orangeDashboardRegression(driver, timeout));
+        checks.put("PILOT-ORANGEHRM-BASELINE-DASHBOARD-001", () -> orangeDashboard(driver));
+        checks.put("PILOT-ORANGEHRM-ENVIRONMENT-SERVICE-001",
+                () -> serviceHealth(config.applications().orangeHrm().healthUrl()));
+        return new IndependentOracleRegistry(checks);
+    }
+
+    private static OracleResult juiceSearch(WebDriver driver, int timeout, String query) {
+        try {
+            String expectedProduct = query.equals("Apple") ? "Apple Juice (1000ml)" : "Banana Juice (1000ml)";
+            new WebDriverWait(driver, Duration.ofSeconds(timeout)).until(browser -> {
+                boolean searchRoute = browser.getCurrentUrl().contains("/search")
+                        && browser.getCurrentUrl().contains("q=" + query);
+                boolean grid = !browser.findElements(By.cssSelector(".products-grid")).isEmpty();
+                boolean empty = !browser.findElements(By.cssSelector(".emptyState .noResultText")).isEmpty();
+                return searchRoute && (grid || empty);
+            });
+            boolean empty = new JuiceShopHomePage(driver, timeout).productGrid().showsEmptySearchResult();
+            boolean visible = !empty && new JuiceShopHomePage(driver, timeout).productGrid()
+                    .containsVisibleProductNamed(expectedProduct);
+            return new OracleResult(visible ? OracleOutcome.PASS : OracleOutcome.FAIL,
+                    "Independent product-result check for " + query + ": visible=" + visible + ", empty=" + empty);
+        } catch (RuntimeException exception) {
+            return new OracleResult(OracleOutcome.UNKNOWN, "Juice Shop oracle unavailable: " + exception.getClass().getSimpleName());
+        }
+    }
+
+    private static OracleResult juiceEmptySearch(WebDriver driver, int timeout, String query) {
+        try {
+            new WebDriverWait(driver, Duration.ofSeconds(timeout)).until(browser ->
+                    browser.getCurrentUrl().contains("/search") && browser.getCurrentUrl().contains("q=" + query));
+            boolean empty = new JuiceShopHomePage(driver, timeout).productGrid().showsEmptySearchResult();
+            return new OracleResult(empty ? OracleOutcome.FAIL : OracleOutcome.PASS,
+                    "Independent regression check for " + query + ": empty=" + empty);
+        } catch (RuntimeException exception) {
+            // The independent postcondition is the product-result state. If the
+            // application cannot expose the expected product or empty state after
+            // the search route is reached, that is a failed regression outcome,
+            // not an agent/evidence UNKNOWN.
+            return new OracleResult(OracleOutcome.FAIL,
+                    "Independent regression check for " + query + " failed to expose a valid result state: "
+                            + exception.getClass().getSimpleName());
+        }
+    }
+
+    private static OracleResult orangeEmployeeList(WebDriver driver, int timeout) {
+        try {
+            // The oracle must not reuse the Page Object locator under test: a controlled
+            // table-class change must not turn an otherwise populated list into UNKNOWN.
+            boolean ready = driver.getCurrentUrl().contains("/pim/");
+            int rows;
+            try {
+                rows = new WebDriverWait(driver, Duration.ofSeconds(timeout)).until(browser -> {
+                    int count = browser.findElements(By.cssSelector(".oxd-table-body .oxd-table-row")).size();
+                    return count > 0 ? count : null;
+                });
+            } catch (TimeoutException noRows) {
+                rows = 0;
+            }
+            return new OracleResult(ready && rows > 0 ? OracleOutcome.PASS : OracleOutcome.FAIL,
+                    "Independent employee-list check: ready=" + ready + ", rows=" + rows);
+        } catch (RuntimeException exception) {
+            return new OracleResult(OracleOutcome.UNKNOWN, "OrangeHRM oracle unavailable: " + exception.getClass().getSimpleName());
+        }
+    }
+
+    private static OracleResult orangeLoginReadiness(WebDriver driver) {
+        try {
+            boolean loginRoute = driver.getCurrentUrl().contains("/auth/login");
+            boolean username = !driver.findElements(By.cssSelector("input[name='username']")).isEmpty();
+            boolean password = !driver.findElements(By.cssSelector("input[name='password']")).isEmpty();
+            boolean submit = !driver.findElements(By.cssSelector("button[type='submit']")).isEmpty();
+            boolean ready = loginRoute && username && password && submit;
+            return new OracleResult(ready ? OracleOutcome.PASS : OracleOutcome.FAIL,
+                    "Independent login-readiness check: route=" + loginRoute
+                            + ", username=" + username + ", password=" + password + ", submit=" + submit);
+        } catch (RuntimeException exception) {
+            return new OracleResult(OracleOutcome.UNKNOWN,
+                    "OrangeHRM login oracle unavailable: " + exception.getClass().getSimpleName());
+        }
+    }
+
+    private static OracleResult orangeDashboard(WebDriver driver) {
+        boolean visible = !driver.findElements(By.cssSelector(".orangehrm-dashboard-grid")).isEmpty();
+        return new OracleResult(visible ? OracleOutcome.PASS : OracleOutcome.FAIL,
+                "Independent dashboard root check: " + visible);
+    }
+
+    private static OracleResult orangeDashboardRegression(WebDriver driver, int timeout) {
+        try {
+            boolean root = new WebDriverWait(driver, Duration.ofSeconds(timeout))
+                    .until(browser -> !browser.findElements(By.cssSelector(".orangehrm-dashboard-grid")).isEmpty());
+            boolean actionSummary = !driver.findElements(By.cssSelector(".orangehrm-todo-list")).stream()
+                    .filter(org.openqa.selenium.WebElement::isDisplayed).toList().isEmpty();
+            return new OracleResult(root && actionSummary ? OracleOutcome.PASS : OracleOutcome.FAIL,
+                    "Independent dashboard action-summary check: root=" + root + ", todoList=" + actionSummary);
+        } catch (RuntimeException exception) {
+            return new OracleResult(OracleOutcome.FAIL,
+                    "Independent dashboard regression check failed: " + exception.getClass().getSimpleName());
+        }
+    }
+
+    private static OracleResult serviceHealth(String url) {
+        try {
+            HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
+            connection.setConnectTimeout(3000);
+            connection.setReadTimeout(3000);
+            int code = connection.getResponseCode();
+            return new OracleResult(code >= 200 && code < 400 ? OracleOutcome.PASS : OracleOutcome.FAIL,
+                    "Independent service-health HTTP status: " + code);
+        } catch (Exception exception) {
+            return new OracleResult(OracleOutcome.FAIL, "Independent service-health request failed");
+        }
+    }
+}

@@ -2,8 +2,8 @@ package com.raheel.agenticqa.agent;
 
 import com.raheel.agenticqa.evidence.EvidencePackage;
 
-/** Contract only; provider/model settings remain unimplemented until supervisor confirmation. */
+/** Bounded diagnosis contract; abstention is an explicit, first-class outcome. */
 public interface FailureDiagnosisAgent {
-    DiagnosisResult diagnose(EvidencePackage evidence);
+    DiagnosisOutcome diagnose(EvidencePackage evidence);
 }
 

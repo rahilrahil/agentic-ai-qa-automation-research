@@ -1,0 +1,14 @@
+diff --git a/routes/search.ts b/routes/search.ts
+--- a/routes/search.ts
++++ b/routes/search.ts
+@@ -18,6 +18,9 @@
+ // vuln-code-snippet start unionSqlInjectionChallenge dbSchemaChallenge
+ export function searchProducts () {
+-  return (req: Request, res: Response, next: NextFunction) => {
++  return async (req: Request, res: Response, next: NextFunction) => {
+     let criteria: any = req.query.q === 'undefined' ? '' : req.query.q ?? ''
+     criteria = (criteria.length <= 200) ? criteria : criteria.substring(0, 200)
++    if (process.env.AGENTIC_QA_FAULT_ID === 'JUICE-TIMING-SEARCH-APPLE-001') {
++      await new Promise(resolve => setTimeout(resolve, Number.parseInt(process.env.AGENTIC_QA_TIMING_DELAY_MS ?? '5000', 10)))
++    }
+     models.sequelize.query(`SELECT * FROM Products WHERE ((name LIKE '%${criteria}%' OR description LIKE '%${criteria}%') AND deletedAt IS NULL) ORDER BY name`) // vuln-code-snippet vuln-line unionSqlInjectionChallenge dbSchemaChallenge

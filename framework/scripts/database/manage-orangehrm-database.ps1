@@ -12,6 +12,8 @@ $DumpTool = Join-Path $MysqlBin 'mysqldump.exe'
 $ClientTool = Join-Path $MysqlBin 'mysql.exe'
 $Snapshot = [System.IO.Path]::GetFullPath((Join-Path $ResearchRoot $SnapshotPath))
 $Database = 'orangehrm_research'
+$ApplicationUser = 'orangehrm_app'
+$ApplicationPassword = '$ApplicationPassword = $env:ORANGEHRM_APP_DB_PASSWORD'
 $Password = if ($env:ORANGEHRM_DB_ROOT_PASSWORD) { $env:ORANGEHRM_DB_ROOT_PASSWORD } else { '' }
 
 if (-not (Test-Path -LiteralPath $ClientTool -PathType Leaf)) {
@@ -35,6 +37,29 @@ if ($Mode -eq 'Snapshot') {
 if (-not (Test-Path -LiteralPath $Snapshot -PathType Leaf)) {
     throw "OrangeHRM database snapshot is missing: $Snapshot"
 }
-& $ClientTool @common '--database' $Database '--execute' "source $Snapshot"
+# The verified dump contains CREATE DATABASE and USE statements. Feed the dump
+# on stdin instead of using mysql's interactive `source` command: the latter
+# can report SQL errors while leaving a misleading zero process exit code.
+Get-Content -LiteralPath $Snapshot -Raw | & $ClientTool @common
 if ($LASTEXITCODE -ne 0) { throw "OrangeHRM database restore failed" }
-Write-Output "OrangeHRM database restored from $Snapshot"
+
+# The SQL dump does not contain MariaDB account grants. Recreate the exact
+# application account declared by the checked-in OrangeHRM configuration so
+# the web application can authenticate after every clean restore.
+$grantSql = @"
+CREATE USER IF NOT EXISTS '$ApplicationUser'@'localhost' IDENTIFIED BY '$ApplicationPassword';
+ALTER USER '$ApplicationUser'@'localhost' IDENTIFIED BY '$ApplicationPassword';
+GRANT ALL PRIVILEGES ON $Database.* TO '$ApplicationUser'@'localhost';
+CREATE USER IF NOT EXISTS '$ApplicationUser'@'127.0.0.1' IDENTIFIED BY '$ApplicationPassword';
+ALTER USER '$ApplicationUser'@'127.0.0.1' IDENTIFIED BY '$ApplicationPassword';
+GRANT ALL PRIVILEGES ON $Database.* TO '$ApplicationUser'@'127.0.0.1';
+FLUSH PRIVILEGES;
+"@
+$grantSql | & $ClientTool @common
+if ($LASTEXITCODE -ne 0) { throw "OrangeHRM application-user grant failed" }
+
+$verification = & $ClientTool @common '--batch' '--skip-column-names' '--execute' "SELECT COUNT(*) FROM $Database.hs_hr_employee; SELECT name FROM $Database.hs_hr_config WHERE name='instance.identifier';"
+if ($LASTEXITCODE -ne 0 -or $verification.Count -lt 2 -or [string]::IsNullOrWhiteSpace($verification[0]) -or [string]::IsNullOrWhiteSpace($verification[1])) {
+    throw "OrangeHRM database restore verification failed"
+}
+Write-Output "OrangeHRM database restored and verified from $Snapshot"

@@ -1,0 +1,6 @@
+diff --git a/frontend/src/app/mat-search-bar/mat-search-bar.component.html b/frontend/src/app/mat-search-bar/mat-search-bar.component.html
+--- a/frontend/src/app/mat-search-bar/mat-search-bar.component.html
++++ b/frontend/src/app/mat-search-bar/mat-search-bar.component.html
+@@ -2,1 +2,1 @@
+-  <button mat-icon-button class="search-toggle" (click)="open()" aria-label="Open search">
++  <button mat-icon-button class="search-toggle" (click)="open()" aria-label="Open product search">

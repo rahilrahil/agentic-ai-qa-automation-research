@@ -21,7 +21,7 @@ public final class JuiceShopAdapter implements ApplicationAdapter {
     @Override
     public void openBaseline(WebDriver driver, FrameworkConfig config) {
         FrameworkConfig.ApplicationConfig app = config.application(application());
-        new JuiceShopHomePage(driver, config.runtime().standardTimeoutSeconds()).open(app.baseUrl());
+        new JuiceShopHomePage(driver, config.runtime().readinessTimeoutSeconds()).open(app.baseUrl());
     }
 
     @Override
@@ -33,7 +33,7 @@ public final class JuiceShopAdapter implements ApplicationAdapter {
     @Override
     public void login(WebDriver driver, FrameworkConfig config, Credentials credentials) {
         FrameworkConfig.ApplicationConfig app = config.application(application());
-        new JuiceShopLoginPage(driver, config.runtime().standardTimeoutSeconds())
+        new JuiceShopLoginPage(driver, config.runtime().readinessTimeoutSeconds())
                 .open(app.baseUrl())
                 .loginAs(credentials.username(), credentials.password());
     }

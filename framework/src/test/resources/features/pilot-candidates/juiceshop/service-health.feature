@@ -6,5 +6,6 @@ Feature: Juice Shop service-health pilot candidates
     Given the Juice Shop baseline service is available
     When the approved Juice Shop service fault is activated
     And the authenticated basic flow is attempted
+    When the bounded diagnosis and safety decision are recorded
     Then the independent Juice Shop service-health outcome is checked
     And the Juice Shop service is restored and baseline health is verified

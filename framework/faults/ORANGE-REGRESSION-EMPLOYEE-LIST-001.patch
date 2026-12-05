@@ -1,0 +1,12 @@
+diff --git a/src/plugins/orangehrmPimPlugin/Api/EmployeeAPI.php b/src/plugins/orangehrmPimPlugin/Api/EmployeeAPI.php
+--- a/src/plugins/orangehrmPimPlugin/Api/EmployeeAPI.php
++++ b/src/plugins/orangehrmPimPlugin/Api/EmployeeAPI.php
+@@ -356,5 +356,8 @@
+         );
+ 
+         $employees = $this->getEmployeeService()->getEmployeeList($employeeParamHolder);
++        if (getenv('AGENTIC_QA_FAULT_ID') === 'ORANGE-REGRESSION-EMPLOYEE-LIST-001') {
++            $employees = [];
++        }
+         $count = $this->getEmployeeService()->getEmployeeCount($employeeParamHolder);
+         return new EndpointCollectionResult(

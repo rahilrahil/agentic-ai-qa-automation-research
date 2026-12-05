@@ -1,0 +1,12 @@
+diff --git a/src/plugins/orangehrmDashboardPlugin/Api/EmployeeActionSummaryAPI.php b/src/plugins/orangehrmDashboardPlugin/Api/EmployeeActionSummaryAPI.php
+--- a/src/plugins/orangehrmDashboardPlugin/Api/EmployeeActionSummaryAPI.php
++++ b/src/plugins/orangehrmDashboardPlugin/Api/EmployeeActionSummaryAPI.php
+@@ -102,4 +102,8 @@
+             }
+         }
+ 
++        if (getenv('AGENTIC_QA_FAULT_ID') === 'ORANGE-REGRESSION-DASHBOARD-001') {
++            $actionsSummary = [];
++        }
++
+         return new EndpointResourceResult(ArrayModel::class, $actionsSummary);

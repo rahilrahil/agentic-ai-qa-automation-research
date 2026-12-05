@@ -42,6 +42,13 @@ public final class ConfigLoader {
             "applications.juiceShop.healthPath",
             "applications.juiceShop.username",
             "applications.juiceShop.password",
+            "testData.usersWorkbook",
+            "testData.juiceShop.cardHolder",
+            "testData.juiceShop.cardNumber",
+            "testData.juiceShop.expiryMonth",
+            "testData.juiceShop.expiryYear",
+            "testData.juiceShop.securityQuestion",
+            "testData.juiceShop.securityAnswer",
             "scenarioRegister");
 
     private final Map<String, String> environment;
@@ -126,7 +133,16 @@ public final class ConfigLoader {
                 application(source, "applications.orangeHrm"),
                 application(source, "applications.juiceShop"));
 
-        return new FrameworkConfig(runtime, execution, applications, require(source, "scenarioRegister"));
+        FrameworkConfig.JuiceShopCheckoutConfig checkout = new FrameworkConfig.JuiceShopCheckoutConfig(
+                require(source, "testData.juiceShop.cardHolder"),
+                require(source, "testData.juiceShop.cardNumber"),
+                parseInteger(source, "testData.juiceShop.expiryMonth"),
+                parseInteger(source, "testData.juiceShop.expiryYear"),
+                require(source, "testData.juiceShop.securityQuestion"),
+                require(source, "testData.juiceShop.securityAnswer"));
+        FrameworkConfig.TestDataConfig testData = new FrameworkConfig.TestDataConfig(
+                require(source, "testData.usersWorkbook"), checkout);
+        return new FrameworkConfig(runtime, execution, applications, require(source, "scenarioRegister"), testData);
     }
 
     private FrameworkConfig.ApplicationConfig application(Properties source, String prefix) {
@@ -149,7 +165,7 @@ public final class ConfigLoader {
                 source.runtime(),
                 source.execution(),
                 new FrameworkConfig.ApplicationsConfig(orange, juice),
-                source.scenarioRegister());
+                source.scenarioRegister(), source.testData());
     }
 
     private FrameworkConfig.ApplicationConfig overrideUrl(

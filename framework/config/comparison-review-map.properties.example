@@ -1,0 +1,10 @@
+# One explicitly approved per-run review file is required for each frozen scenario.
+# Do not replace these paths with historical pilot data unless that exact review
+# was approved for the current fresh run. The matrix driver fails closed when a
+# file is missing, duplicated or the map does not contain exactly ten scenarios.
+#
+# Format:
+# PILOT-SCENARIO-ID=artifacts/results/<scenario>/<run-id>/risk-facts-review.properties
+#
+# The researcher must fill this file from the approved review evidence before
+# executing scripts/run-comparison-matrix.ps1.

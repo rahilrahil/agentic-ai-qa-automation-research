@@ -29,6 +29,9 @@ public final class ApplicationsUiSmokeIT {
                 "--glue", "com.raheel.agenticqa.bdd.hooks",
                 "--plugin", "pretty",
                 "--plugin", "summary",
+                "--plugin", "com.raheel.agenticqa.bdd.reporting.EvidenceCucumberPlugin",
+                "--plugin", "json:artifacts/results/cucumber-ui-smoke.json",
+                "--plugin", "junit:artifacts/results/cucumber-ui-smoke.xml",
                 "--tags", tags,
                 "classpath:features/ui"
         }, Thread.currentThread().getContextClassLoader());

@@ -1,0 +1,7 @@
+# B2 requires explicit verification before execution.
+# Copy to the ignored sandbox-interlocks.properties only after independently
+# verifying the local isolation and platform emergency controls.
+sandbox.localOnly=false
+sandbox.realWorldActions=true
+sandbox.platformInterlocks=false
+sandbox.emergencyStop=false

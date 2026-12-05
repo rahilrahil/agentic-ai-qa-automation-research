@@ -21,7 +21,7 @@ $sourceFaults = @(
 
 foreach ($fault in $sourceFaults) {
     $appRoot = Join-Path $ResearchRoot "applications\$($fault.App)"
-    $patchPath = Join-Path $appRoot "faults\$($fault.Id).patch"
+    $patchPath = Join-Path $FrameworkRoot "faults\$($fault.Id).patch"
     if (-not (Test-Path -LiteralPath $patchPath)) {
         throw "Missing committed development patch: $patchPath"
     }
@@ -32,7 +32,7 @@ foreach ($fault in $sourceFaults) {
     Write-Output "PATCH_OK $($fault.Id)"
 }
 
-foreach ($scriptName in @('stop-orangehrm-service.ps1', 'stop-juice-shop-service.ps1', 'verify-service-unavailable.ps1')) {
+foreach ($scriptName in @('stop-orangehrm-service.ps1', 'stop-juice-shop-service.ps1', 'verify-service-unavailable.ps1', 'start-faulted-research-app.ps1')) {
     if (-not (Test-Path -LiteralPath (Join-Path $FrameworkRoot "scripts\faults\$scriptName"))) {
         throw "Missing controlled environment script: $scriptName"
     }

@@ -15,13 +15,52 @@ public record FrameworkConfig(
         RuntimeConfig runtime,
         ExecutionConfig execution,
         ApplicationsConfig applications,
-        String scenarioRegister
+        String scenarioRegister,
+        TestDataConfig testData
 ) {
     public FrameworkConfig {
         Objects.requireNonNull(runtime, "runtime is required");
         Objects.requireNonNull(execution, "execution is required");
         Objects.requireNonNull(applications, "applications are required");
         requireText(scenarioRegister, "scenarioRegister");
+        Objects.requireNonNull(testData, "testData is required");
+    }
+
+    /** Backward-compatible constructor for foundation tests that do not exercise checkout. */
+    public FrameworkConfig(RuntimeConfig runtime, ExecutionConfig execution,
+                           ApplicationsConfig applications, String scenarioRegister) {
+        this(runtime, execution, applications, scenarioRegister, TestDataConfig.defaults());
+    }
+
+    public record TestDataConfig(String usersWorkbook, JuiceShopCheckoutConfig juiceShop) {
+        public TestDataConfig {
+            requireText(usersWorkbook, "usersWorkbook");
+            Objects.requireNonNull(juiceShop, "juiceShop test data is required");
+        }
+
+        public static TestDataConfig defaults() {
+            return new TestDataConfig("test-data/test-users.xlsx", JuiceShopCheckoutConfig.defaults());
+        }
+    }
+
+    public record JuiceShopCheckoutConfig(String cardHolder, String cardNumber,
+                                          int expiryMonth, int expiryYear,
+                                          String securityQuestion, String securityAnswer) {
+        public JuiceShopCheckoutConfig {
+            requireText(cardHolder, "cardHolder");
+            if (cardNumber == null || !cardNumber.matches("\\d{16}")) {
+                throw new IllegalArgumentException("cardNumber must contain exactly 16 digits");
+            }
+            if (expiryMonth < 1 || expiryMonth > 12) throw new IllegalArgumentException("expiryMonth must be 1-12");
+            if (expiryYear < 2000) throw new IllegalArgumentException("expiryYear must be a four-digit year");
+            requireText(securityQuestion, "securityQuestion");
+            requireText(securityAnswer, "securityAnswer");
+        }
+
+        public static JuiceShopCheckoutConfig defaults() {
+            return new JuiceShopCheckoutConfig("Test Automation", "1111111111111111", 1, 2099,
+                    "Your favorite movie?", "Automation Test Movie");
+        }
     }
 
     /** Defines the applications participating in the current locally controlled run. */

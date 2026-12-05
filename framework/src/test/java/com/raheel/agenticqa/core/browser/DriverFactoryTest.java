@@ -32,5 +32,6 @@ class DriverFactoryTest {
 
         assertThat(options.asMap().toString()).doesNotContain("--window-size=1440,1000");
     }
+
 }
 

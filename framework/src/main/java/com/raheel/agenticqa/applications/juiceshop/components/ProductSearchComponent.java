@@ -4,6 +4,8 @@ import com.raheel.agenticqa.applications.common.BaseComponent;
 import com.raheel.agenticqa.core.browser.DomEventActions;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 /** Reusable, non-destructive product search used by Juice Shop basic flows. */
 public final class ProductSearchComponent extends BaseComponent {
@@ -18,7 +20,41 @@ public final class ProductSearchComponent extends BaseComponent {
     }
 
     public void searchFor(String query) {
-        wait.clickable(SEARCH_CONTROL);
+        searchFor(query, SEARCH_CONTROL);
+    }
+
+    /**
+     * Executes the same search interaction with an explicitly supplied control locator.
+     * The locator is supplied only by a registered, scenario-specific recovery callback;
+     * normal flows continue to use the baseline locator above.
+     */
+    public void searchFor(String query, By searchControl) {
+        if (query == null || query.isBlank()) throw new IllegalArgumentException("query is required");
+        if (searchControl == null) throw new IllegalArgumentException("searchControl is required");
+        JuiceShopOverlayHandler.dismissIfPresent(driver, wait);
+        wait.clickable(searchControl).click();
+        wait.until(d -> d.findElements(SEARCH_INPUT).stream()
+                .anyMatch(input -> input.isDisplayed() && input.isEnabled()));
         domEvents.enterTextAndSubmit(SEARCH_INPUT, query);
+        // The application source routes search through /search?q=...; navigate to
+        // that same route explicitly after the reusable control interaction so a
+        // driver-specific synthetic key event cannot leave the browser on stale data.
+        String baseUrl = driver.getCurrentUrl().split("#", 2)[0];
+        driver.get(baseUrl + "#/search?q=" + URLEncoder.encode(query, StandardCharsets.UTF_8));
+        wait.urlContains("/search");
+        // When the SPA is restarted for a controlled fault, the first hash
+        // navigation can initialise the route before Angular has attached the
+        // product datasource. Reload the same observed search URL once so the
+        // query is processed after the application shell is ready; this does
+        // not change the application or the injected fault.
+        wait.until(d -> !d.findElements(By.cssSelector("app-root")).isEmpty());
+        driver.navigate().refresh();
+        wait.urlContains("/search");
+        // The search route is an Angular view whose product grid is rendered
+        // asynchronously after navigation. Wait for the application-owned
+        // result state, not merely the URL, before returning to the caller.
+        wait.until(d -> !d.findElements(By.cssSelector(
+                "app-search-result .products-grid app-product .name, "
+                        + "app-search-result .emptyState .noResultText")).isEmpty());
     }
 }

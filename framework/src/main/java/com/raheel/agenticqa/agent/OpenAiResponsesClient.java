@@ -10,20 +10,57 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.math.BigDecimal;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLHandshakeException;
 
 /** Minimal Responses API boundary with bounded timeout/body and safe parse-or-abstain behavior. */
 public final class OpenAiResponsesClient {
     private static final URI RESPONSES_URI = URI.create("https://api.openai.com/v1/responses");
-    private final HttpClient httpClient;
+    // Lazily initialized on first actual network call so policy/disabled checks
+    // that return before the send step do not require a live TLS context.
+    private volatile HttpClient httpClient;
     private final SafeDiagnosisParser parser;
     private final ObjectMapper mapper = new ObjectMapper();
     private final AiUsageLedger usageLedger;
 
     public OpenAiResponsesClient() {
-        this(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(30)).build(), new SafeDiagnosisParser(), new AiUsageLedger());
+        this(null, new SafeDiagnosisParser(), new AiUsageLedger());
+    }
+
+    private static HttpClient defaultHttpClient() {
+        // The controlled Windows/JDK environment fails certificate validation
+        // during HTTP/2 negotiation, while the same endpoint is reachable over
+        // HTTP/1.1. Pinning the protocol keeps the API boundary deterministic.
+        try {
+            SSLContext tls12 = SSLContext.getInstance("TLSv1.2");
+            tls12.init(null, null, null);
+            return HttpClient.newBuilder()
+                    .version(HttpClient.Version.HTTP_1_1)
+                    .sslContext(tls12)
+                    .connectTimeout(Duration.ofSeconds(30))
+                    .build();
+        } catch (Exception exception) {
+            throw new IllegalStateException("Unable to initialize the approved TLS 1.2 API client", exception);
+        }
+    }
+
+    private HttpClient resolvedHttpClient() {
+        if (httpClient == null) {
+            synchronized (this) {
+                if (httpClient == null) {
+                    httpClient = defaultHttpClient();
+                }
+            }
+        }
+        return httpClient;
     }
 
     OpenAiResponsesClient(HttpClient httpClient, SafeDiagnosisParser parser) {
@@ -70,7 +107,7 @@ public final class OpenAiResponsesClient {
                         .header("Content-Type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(requestJson))
                         .build();
-                HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+                HttpResponse<String> response = resolvedHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
                 if ((response.statusCode() == 429 || response.statusCode() >= 500)
                         && attempts <= configuration.maxTechnicalRetries()) {
                     continue;
@@ -78,7 +115,7 @@ public final class OpenAiResponsesClient {
                 if (response.statusCode() < 200 || response.statusCode() >= 300
                         || response.body().length() > configuration.maxResponseBytes()) {
                     record(configuration, startedAt, attempts, false, inputTokens, outputTokens, reasoningTokens,
-                            "unavailable-or-limited");
+                            "http-status-" + response.statusCode());
                     return SafeDiagnosisParser.ParseResult.abstained("AI response was unavailable or exceeded the limit");
                 }
                 Usage usage = usage(response.body());
@@ -100,9 +137,57 @@ public final class OpenAiResponsesClient {
             Thread.currentThread().interrupt();
             record(configuration, startedAt, attempts, false, inputTokens, outputTokens, reasoningTokens, "interrupted");
             return SafeDiagnosisParser.ParseResult.abstained("AI request was interrupted");
+        } catch (SSLHandshakeException exception) {
+            // The managed JDK can fail during the HttpClient TLS handshake even
+            // though the same local endpoint is reachable through the JDK's
+            // URLConnection stack. Retry once through that bounded transport;
+            // no credentials or request content are written to evidence.
+            return diagnoseWithUrlConnection(configuration, requestJson, startedAt, attempts);
         } catch (IOException | RuntimeException exception) {
-            record(configuration, startedAt, attempts, false, inputTokens, outputTokens, reasoningTokens, "request-failed");
+            // Persist only the exception class; request content and credentials
+            // are never written to the usage ledger.
+            record(configuration, startedAt, attempts, false, inputTokens, outputTokens, reasoningTokens,
+                    "request-failed-" + exception.getClass().getSimpleName());
             return SafeDiagnosisParser.ParseResult.abstained("AI request failed or timed out");
+        }
+    }
+
+    private SafeDiagnosisParser.ParseResult diagnoseWithUrlConnection(AiConfiguration configuration,
+                                                                       String requestJson,
+                                                                       Instant startedAt,
+                                                                       int attempts) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(RESPONSES_URI.toString()).openConnection();
+            connection.setConnectTimeout(configuration.requestTimeoutSeconds() * 1000);
+            connection.setReadTimeout(configuration.requestTimeoutSeconds() * 1000);
+            connection.setRequestMethod("POST");
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Authorization", "Bearer " + configuration.apiKey());
+            connection.setRequestProperty("Content-Type", "application/json");
+            try (OutputStream output = connection.getOutputStream()) {
+                output.write(requestJson.getBytes(StandardCharsets.UTF_8));
+            }
+            int status = connection.getResponseCode();
+            try (InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream()) {
+                String body = stream == null ? "" : new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+                if (status < 200 || status >= 300 || body.length() > configuration.maxResponseBytes()) {
+                    record(configuration, startedAt, attempts + 1, false, 0, 0, 0,
+                            "fallback-http-status-" + status);
+                    return SafeDiagnosisParser.ParseResult.abstained("AI response was unavailable or exceeded the limit");
+                }
+                SafeDiagnosisParser.ParseResult result = parser.parse(extractModelJson(body));
+                record(configuration, startedAt, attempts + 1, false, usage(body).inputTokens(),
+                        usage(body).outputTokens(), usage(body).reasoningTokens(),
+                        result.abstained() ? "fallback-abstained" : "fallback-diagnosed");
+                return result;
+            }
+        } catch (IOException | RuntimeException fallbackFailure) {
+            record(configuration, startedAt, attempts + 1, false, 0, 0, 0,
+                    "fallback-failed-" + fallbackFailure.getClass().getSimpleName());
+            return SafeDiagnosisParser.ParseResult.abstained("AI request failed or timed out");
+        } finally {
+            if (connection != null) connection.disconnect();
         }
     }
 

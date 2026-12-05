@@ -3,6 +3,8 @@ package com.raheel.agenticqa.applications.orangehrm.components;
 import com.raheel.agenticqa.applications.common.BaseComponent;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.TimeoutException;
 
 /** Owns authenticated user-menu behavior, including the reusable logout operation. */
 public final class UserMenuComponent extends BaseComponent {
@@ -19,6 +21,16 @@ public final class UserMenuComponent extends BaseComponent {
 
     public void logout() {
         wait.clickable(MENU_TRIGGER).click();
-        wait.clickable(LOGOUT_LINK).click();
+        try {
+            wait.clickable(LOGOUT_LINK).click();
+        } catch (TimeoutException notClickable) {
+            // OrangeHRM sometimes renders the open dropdown link while Chrome reports
+            // isDisplayed=false. Only use the link after confirming the menu is active.
+            if (driver.findElements(By.cssSelector(".oxd-userdropdown.--active")).isEmpty()) {
+                throw notClickable;
+            }
+            var link = driver.findElement(LOGOUT_LINK);
+            ((JavascriptExecutor) driver).executeScript("arguments[0].click()", link);
+        }
     }
 }

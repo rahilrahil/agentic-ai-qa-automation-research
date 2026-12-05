@@ -75,6 +75,31 @@ The currently implemented smoke flow is:
 - OrangeHRM: baseline readiness, login, open the PIM employee list, verify it and log out.
 - OWASP Juice Shop: baseline readiness, login, search for Apple products, verify results and log out.
 
+### Run the Juice Shop checkout pilot candidate
+
+This is a separate pilot-candidate flow and is not included in the baseline smoke command. Start Juice Shop, then run from the `framework` folder with the pinned JDK and Maven:
+
+```powershell
+$env:JAVA_HOME = "..\runtime\jdk-21"
+& ..\runtime\maven-3.9.16\bin\mvn.cmd -Dtest=JuiceShopCheckoutIT test
+```
+
+It creates a fresh account and address for each run, uses the synthetic card values in `framework.properties`, verifies order completion, and appends the non-secret account record to `framework\test-data\test-users.xlsx`. Stop the applications after inspection with `..\stop-research-apps.ps1`.
+
+### Run the frozen pilot in a clean authoritative directory
+
+The frozen pilot runner executes the registered candidates five times each. Its output directory must be new or empty; this prevents old and new records from being mixed:
+
+```powershell
+$pilotOutput = "artifacts/results/pilot-run-2026-12-02"
+mvn -q -Dtest=PilotRepeatExecutionIT "-Dpilot.outputDirectory=$pilotOutput" test
+powershell -ExecutionPolicy Bypass -File scripts/audit-pilot-feasibility.ps1 `
+  -ResultsDirectory $pilotOutput `
+  -FullResultsDirectory (Join-Path $pilotOutput "full")
+```
+
+A non-empty directory causes a fail-fast error rather than an overwrite. Run this only after both applications and the approved pilot fault/reset prerequisites are available.
+
 ### Keep applications open after the run
 
 Use this only when you want to inspect the applications after the test:

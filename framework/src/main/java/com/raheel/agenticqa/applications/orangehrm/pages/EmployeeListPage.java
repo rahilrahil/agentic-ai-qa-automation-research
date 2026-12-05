@@ -12,12 +12,32 @@ public final class EmployeeListPage extends BasePage {
      * locator change observable without changing the test's intended action.
      */
     private static final By EMPLOYEE_LIST = By.cssSelector(".orangehrm-employee-list");
+    private static final By PAGE_CONTAINER = By.cssSelector(".orangehrm-background-container");
+    private static final By ADD_EMPLOYEE = By.cssSelector(".orangehrm-header-container button");
 
     public EmployeeListPage(WebDriver driver, int timeoutSeconds) {
         super(driver, timeoutSeconds);
     }
 
     public boolean isReady() {
-        return wait.urlContains("/pim/") && wait.visible(EMPLOYEE_LIST).isDisplayed();
+        return isReady(EMPLOYEE_LIST);
     }
+
+    /**
+     * Baseline navigation proves that the employee-list screen is open.  The
+     * table component can legitimately remain empty while its asynchronous
+     * response is settling, so the baseline flow uses the page container.
+     * Locator-drift scenarios continue to use isReady() and EMPLOYEE_LIST.
+     */
+    public boolean pageIsReady() {
+        return wait.urlContains("/pim/") && wait.visible(PAGE_CONTAINER).isDisplayed();
+    }
+
+    /** Used only by the registered locator-drift recovery callback. */
+    public boolean isReady(By listLocator) {
+        if (listLocator == null) throw new IllegalArgumentException("listLocator is required");
+        return wait.urlContains("/pim/") && wait.visible(listLocator).isDisplayed();
+    }
+
+    public void openAddEmployeeForm() { wait.clickable(ADD_EMPLOYEE).click(); }
 }

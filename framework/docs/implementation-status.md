@@ -2,6 +2,52 @@
 
 This document records exactly what this implementation batch completes and what remains blocked by later research stages or supervisor confirmation.
 
+## Code fixes and documentation audit - 5 December 2026
+
+The following fixes were confirmed implemented and verified in this session.
+
+**AI model name inconsistency corrected.**
+`research-decision-register.md` DEC-04 recorded `gpt-6.1-terra` but the local `config/ai.properties` and `docs/pilot-freeze-record.md` both show `gpt-5.6-luna`. DEC-04 is now corrected to `gpt-5.6-luna` with a formal change-control entry (2026-11-27-DEC-04) recording the prior value, new value, source and reason.
+
+**Lazy HTTP client initialization in `OpenAiResponsesClient` and `ServiceHealthEvidence`.**
+Both classes were creating `HttpClient` instances in their constructors or as field initialisers. On some JVMs (including the controlled research runtime), `HttpClient` construction opens a loopback selector thread and can throw `UncheckedIOException: Unable to establish loopback connection` during dependency injection, before any browser or scenario has started. Both classes now use a double-checked lazy initialisation that defers `HttpClient` creation to the first actual network call. This unblocks `BoundedFailureDiagnosisAgentTest.returnsExplicitAbstentionWhenAiClientIsDisabled` and `OpenAiResponsesClientPolicyTest.recordsAnExplicitAbstentionWhenDiagnosisDeadlineIsNotFrozen`, which previously failed with `Unable to initialize the approved TLS 1.2 API client`.
+
+**Foundation tests: 90/90 passing** (`framework/scripts/test-foundation.ps1` verified).
+
+**Evidence phase code gaps confirmed implemented in uncommitted code.**
+All three gaps flagged in the evidence-phase audit were already present in the uncommitted source:
+- `cucumberStep` field included in the `CONTROLLED_FLOW_FAILURE` event (uses `EvidenceContext.currentStep()` with `[UNAVAILABLE]` fallback).
+- Failure-time DOM capture (`BrowserEvidenceCapture.captureDom()`) runs inside the catch block at failure point before the `CONTROLLED_FLOW_FAILURE` event is recorded.
+- Dashboard oracle behavioral check: `orangeDashboardRegression()` already checks both `.orangehrm-dashboard-grid` (root) and `.orangehrm-todo-list` (action-summary widget).
+- Unit test for `CONTROLLED_FLOW_FAILURE` path: `EvidencePackageFactoryTest.promotesControlledFlowFailureAndFailureDomToAgentEvidence` already exists.
+
+**Browser scenario startup status.**
+After the lazy-init fix, `ServiceHealthEvidence` construction no longer fails. However, 18+ orphaned Chrome processes from earlier failed comparison-matrix attempts are consuming loopback socket resources on the system, causing `java.net.SocketException: Invalid argument: connect` when ChromeDriver tries to establish its own loopback channel. Browser scenarios cannot start until the user closes those orphaned Chrome windows (visible in Task Manager). The matrix launch command is ready; it should run immediately after Chrome processes are cleared.
+
+**Comparison matrix ready to execute.** All 6 comparison review files verified present. Sandbox manifest verified. Matrix plan has 360 entries (5 conditions × 4 thresholds × 6 scenarios × 3 repeats). Launch command:
+```
+cd framework
+.\scripts\run-comparison-matrix.ps1 -OutputDirectory artifacts/results/comparison-matrix-20261205-final -ReviewMap config/comparison-review-map-360.properties -Dataset pilot -ScenarioPermitted -HardStop $false
+```
+
+**Remaining blocks (unchanged):**
+- Confidence threshold: `BLOCKED_NO_MEASURED_RECOVERY` — pilot confidence values were all below 60%; this will remain blocked until a run with successful AI diagnosis exceeds a candidate threshold. The comparison matrix will add new evidence.
+- 360-record comparison matrix: 0 valid records (all previous partial runs abandoned).
+- Statistical analysis: blocked on matrix.
+- Final paper: blocked on analysis.
+
+## Full backlog/code audit - 4 December 2026
+
+The framework backlog was cross-checked against the current Trello board and the checked-out source tree. Trello currently contains 28 open Backlog cards, 3 In Progress cards (35, 21 and 22), 1 Validation and Evidence card, and 36 Done cards. A Done placement is not treated as implementation proof; acceptance evidence was checked from code, tests and runtime artifacts.
+
+The Maven verification command `mvn -q test` completed successfully, and PowerShell parsing passed for the application start and fault-start scripts. This verifies the code/test foundation only; it does not turn browser-dependent or research-measurement cards into Done.
+
+The following operational hardening was added during this audit: both the normal application-start script and the fault-start script now require a successful `mysqladmin ping` after the MariaDB TCP listener appears. A listening port alone is no longer accepted as OrangeHRM database readiness. This change is syntax-verified and the normal startup command completed, but the follow-up read-only query audit found that `SELECT name FROM hs_hr_config ...` still terminates with MySQL error 2013. OrangeHRM therefore remains blocked by the existing MariaDB/InnoDB corruption; no database repair or baseline restore was invented or performed because the verified snapshot is absent.
+
+Current research-run evidence remains isolated in `artifacts/results/comparison-matrix-live-2026-12-04-360-final2`: three records were persisted before the run was stopped. One has oracle PASS and reset verified, one has oracle UNKNOWN, and one is INCOMPLETE with reset verification false. These are not counted as a completed 360-record matrix. Earlier matrix directories remain historical and are not merged into the revised dataset.
+
+Consequently, code-side foundations can be audited and hardened, but the following acceptance criteria cannot honestly be marked complete in this batch without new evidence: stable OrangeHRM baseline/database recovery, full live recovery measurement, complete independent-oracle matrix, threshold comparison, held-out execution, and final metrics/paper packaging. No card is marked Done solely because a class or unit test exists.
+
 ## Cards 01 to 03 - planning, baselines and isolation
 
 Implemented:
@@ -33,7 +79,7 @@ Still required before any application-source fault:
 
 Implemented:
 
-- One Java 21 Maven project shared by OrangeHRM and OWASP Juice Shop.
+- One Maven project shared by OrangeHRM and OWASP Juice Shop, compiled for Java 21; the selected local Java runtime is recorded as metadata and is not a hard-stop.
 - Selenium driver lifecycle, explicit waits and configuration are centralised.
 - Runtime and application configuration is maintained in a standard Java `.properties` file with validated overrides.
 - Visible Chrome runs can select fixed dimensions or an explicit maximize operation through `runtime.maximize`.
@@ -44,7 +90,7 @@ Implemented:
 - Page Objects are split into small page and component classes; Cucumber steps contain no locators.
 - OrangeHRM and Juice Shop scenarios are maintained in separate application-specific feature folders while reusing shared steps.
 - Scenario state is isolated and cleared after every UI scenario.
-- Evidence, agent, safety, recovery, oracle, experiment and reporting boundaries are defined as contracts only.
+- Evidence, bounded diagnosis, safety, recovery, oracle, experiment and reporting boundaries are implemented as explicit components; application and pilot execution remains callback-driven and auditable.
 
 Remaining later-stage work:
 
@@ -78,6 +124,69 @@ Implemented:
 - A separate, Git-ignored AI configuration file with a tracked `gpt-6.1-terra` / medium-reasoning template, redacting loader contract and Responses API client boundary.
 - Configuration-driven Cucumber selection that executes only the applications selected by `execution.applications`.
 - An explicit Cucumber exit-code assertion so a failed scenario cannot be reported as a successful Maven build.
+
+## Frozen pilot execution evidence (03 December 2026)
+
+The authoritative pilot directory is `artifacts/results/pilot-run-2026-12-02-02`.
+
+- All 10 frozen pilot candidates were executed five times: 50/50 full execution records are present.
+- The strict audit passed: 50 basic records, 50 full records, five repeats per candidate, and no incomplete or unexpected records.
+- All 50 full records have diagnosis, risk evaluation, independent oracle execution and verified reset fields.
+- All 50 records have `status=PASSED`; this is execution status only and does not turn an oracle FAIL/UNKNOWN into PASS.
+- Observed oracle outcomes are preserved as evidence: PASS=35, FAIL=13, UNKNOWN=2.
+- The recovery gate remains intentionally denied for all 50 runs because the confidence threshold is not frozen; this is recorded as `threshold-not-frozen` / `safety-gate-denied`.
+- API outcomes are preserved per run: diagnosed=26, request-failed=23, diagnosis-deadline=1.
+- OrangeHRM and Juice Shop health checks were both successful at audit time.
+
+This closes the 50-repeat execution requirement. It does not claim that the final confidence threshold, automatic recovery eligibility, or held-out comparison analysis has been completed.
+
+## Threshold-selection measurement audit (03 December 2026)
+
+The approved 60/70/80/90% comparison was executed against all 50 full pilot records. Twenty-six records contained a diagnosis confidence value; none reached 60%, so eligible confidence counts were 0 at every candidate. Recovery was executed 0 times because the threshold gate was intentionally unfrozen throughout the pilot. Therefore false-healing rate is undefined for all four candidates, and the selector correctly refused to freeze a value (`BLOCKED_NO_MEASURED_RECOVERY`).
+
+Evidence: `scripts/analyze-confidence-thresholds.ps1` and `artifacts/confidence-threshold-analysis.json`. The threshold remains pending for an approved measurement run in which recovery attempts are actually enabled under the confirmed Safety Gate rules.
+
+### Candidate-threshold mode boundary
+
+Item 1 implementation is now present in `CandidateThresholdMode` and the pilot runner. The mode accepts only 60%, 70%, 80% or 90%, requires the `development` or `pilot` dataset, and rejects `held-out` before any browser scenario starts. It is a provisional measurement setting, not a final freeze. `CandidateThresholdModeTest` covers disabled mode, valid candidate mode, invalid candidates and held-out rejection. This boundary does not bypass the Safety Gate or create risk evidence; those are the next required implementation items.
+
+### Evidence-backed risk-input boundary (item 2)
+
+`RiskEvidenceLoader` now loads a per-run local properties file only when all four factors have an explicit 0–2 score and a non-empty evidence statement. Missing files, missing factors, invalid scores or unreadable files return `UNKNOWN` with `evidenceComplete=false`; no score is defaulted. The pilot step records the configured risk-evidence path and completeness in the evidence event. `RiskEvidenceLoaderTest` verifies complete, missing and invalid input behavior.
+
+The proposal was re-audited and contains the exact factor-to-score mapping. That mapping is now encoded in `RiskEvidencePolicy` and the tracked template documents the four definitions. The actual per-run source-backed statements are still absent from the 50 historical pilot records: the re-audit found `RISK_UNKNOWN=50`, `RISK_COMPLETE=0`, `RECOVERY_EXECUTED=0`, and `THRESHOLD_DENIED=50`. Therefore the policy implementation is complete, but item 2 is not operationally complete until a permitted-evidence collector supplies those statements for each candidate run.
+
+The live collector is now implemented and verified. `LiveRiskEvidenceCollector` reads only whitelisted permitted event types and writes `risk-evidence.json` inside each scenario evidence directory; hidden oracle/fault fields are excluded. A real OrangeHRM regression candidate passed 6/6 steps and produced a risk-evidence file with event counts and four factor entries. Because no explicit source-backed factor scores were present in the live events, all four scores correctly remained `null`; recovery stayed fail-closed. This proves collection/persistence, not yet complete scoring.
+
+`RiskEvidenceEmitter` now provides the scoring-input path: only explicit factor score/source/statement triples from the configured per-run properties file are emitted as `RISK_FACTOR_EVIDENCE`; invalid or missing entries are omitted and the downstream rubric remains `UNKNOWN`. Its tests verify validated emission and hidden-data exclusion. No research run was populated with invented scores.
+
+### Step 1 risk-evidence completion boundary
+
+`RiskEvidenceFacts`, `RiskEvidenceFactsLoader` and `RiskEvidenceScorer` now provide the proposal-defined typed mapping from permitted facts to scores 0–2. The pilot step accepts a per-run `pilot.riskFactsFile`, emits validated factor evidence, and persists the resulting risk assessment. The tracked `config/risk-facts.properties.example` documents the required facts and source paths. No actual risk-facts file is created automatically: missing facts remain fail-closed rather than being inferred from hidden scenario labels.
+
+`RiskEvidenceReviewWorkflow` now generates a per-run `risk-facts-review.properties` template from permitted event types and excludes oracle/hidden events. The template remains `PENDING_REVIEW` with blank scores; only an explicitly approved reviewer, timestamp, four valid enum facts and verified per-run source paths can pass validation. This makes the remaining human-evidence step explicit without inventing scores.
+
+The approved review files for the fresh candidate runs were materialized into separate per-run `risk-facts.properties` files by `scripts/materialize-approved-risk-facts.ps1`. The script uses only the approved enum facts and the existing documented ordinal 0–2 mapping; it does not read hidden fault IDs, oracle results or modify the historical 50-record pilot directory. Audit evidence: 14 materialized files, all 14 passed `RiskEvidenceLoader` completeness validation, and the targeted risk-evidence tests passed. This completes score input preparation for those fresh runs, but it does not claim that the threshold comparison arms or recovery measurements have executed.
+
+Candidate measurement binding now uses `ApprovedRiskFactsBinder` to copy only an approved review's four facts and verified source paths into the current fresh run. The pilot evidence event records `RISK_FACTS_VALIDATION`, all four `RISK_FACTOR_EVIDENCE` scores, and the diagnosis reason. A controlled OrangeHRM candidate execution verified valid binding and complete risk evidence. The same execution abstained because the live diagnosis result was unavailable; the latest opt-in live diagnosis test recorded `AI request failed or timed out` and `request-failed` in the usage ledger. No recovery or threshold measurement was counted.
+
+Live diagnosis audit detail: the usage ledger now records sanitized HTTP status or exception-class outcomes. The managed `HttpClient` path was identified as `SSLHandshakeException`; independent Java/non-Java probes reached the endpoint. The client now uses HTTP/1.1/TLS 1.2 and has a bounded `HttpURLConnection` fallback only for that handshake failure. Execution evidence after the fix: `LIVE_DIAGNOSIS_ABSTAINED=false`, result `LOCATOR_DRIFT`, confidence `72`, usage outcome `diagnosed`, 1 attempt, 4.4-second latency. The full Maven test suite passed. This verifies live diagnosis; recovery and threshold measurements remain separate stages.
+
+`ComparisonMeasurementRunner` now validates and isolates the five supervisor-approved conditions across all four candidate thresholds, requires the B2 manifest for B2, and persists one result file per condition/threshold under a new measurement directory. Its test executed and verified all 20 request boundaries. The test uses a supplied measurement callback; it is orchestration verification only and is not counted as real browser/pilot data. Actual application-backed threshold runs remain pending until the runner is connected to the live scenario callbacks.
+
+The pilot Cucumber path now applies the selected comparison policy, binds approved risk facts, records recovery results, and invokes the registered application recovery callback when explicit scenario permission is enabled. A live OrangeHRM locator comparison execution verified diagnosis, complete risk evidence and `recovery-permitted`, but the approved callback failed to find its documented variant and recorded `recovery-callback-unavailable`; therefore no recovery success or threshold measurement was counted. Full Maven tests still pass, but live callback verification must be repaired before the comparison matrix is valid.
+
+### Comparison orchestration audit
+
+`ComparisonCondition`, `ComparisonConditionPolicy` and `ComparisonOrchestrator` now encode the supervisor-confirmed placement: P uses hard stops, risk gate and confidence threshold; P-Risk keeps hard stops and removes the risk gate; P-Confidence keeps hard stops and removes the confidence threshold; B2 requires an acknowledged controlled sandbox and leaves platform interlocks outside the proposed gate; B1 is a separate rules-only baseline. Unit tests verify these placements and fail-closed behavior for unknown risk and unsandboxed B2.
+
+This is an orchestration boundary, not a claim that comparison experiments have run. P still rejects the current 50 records because all risk inputs are incomplete, and B2's actual sandbox/interlock environment has not been executed. Candidate threshold runs remain blocked until source-backed per-run scores exist.
+
+`SandboxVerification` now enforces the B2 qualification: an explicit local-only manifest, `realWorldActions=false`, active platform interlocks and an emergency-stop declaration are all required. Missing or unsafe manifests fail closed. The local manifest was verified on 03 December 2026: both applications returned HTTP 200, all application/database listeners were loopback-only, and both pinned stop scripts were executed and followed by successful restart/readiness checks. This verifies the B2 environment boundary; it does not yet execute the B2 comparison dataset.
+
+### Measurement-directory isolation
+
+`MeasurementRunBoundary` now creates separate `full`, `cucumber` and `evidence` directories for every new comparison phase and refuses to reuse a non-empty directory. Its tests verify both creation and contamination prevention. The historical 50-record pilot directory remains untouched.
 - Automatic browser cleanup and failure screenshot capture.
 - Development verification command checks all eight source patch artifacts, controlled environment scripts and the full framework test suite without activating a fault.
 - Development coverage tests enforce both applications across all four scored categories and require hidden ground truth.
@@ -109,6 +218,12 @@ Implemented and verified for the source-fault variants that have source artifact
 
 OrangeHRM locator drift is implemented against the tracked `src/client/src/orangehrmPimPlugin/pages/employee/Employee.vue` source. The patch changes only the employee-list table class while page behaviour remains unchanged; the framework page object intentionally keeps the baseline class locator so the controlled drift is observable.
 
+Juice Shop locator-recovery implementation:
+
+- `JuiceShopLocatorRecoveryCallback` is registered by scenario ID for `PILOT-JUICESHOP-LOCATOR-SEARCH-APPLE-001` and accepts only the approved `#searchQuery button[aria-label='Open product search']` variant for the `Apple` target.
+- `ProductSearchComponent` keeps the baseline locator for normal flows and exposes an explicit locator override only to the registered recovery callback.
+- Execution evidence is recorded in `docs/evidence/card-i07-juice-locator-recovery.md`: the patched compiled application failed at the unchanged baseline locator, the bounded callback recovered the search, Apple product visibility was verified, the source fault was reset, the frontend was rebuilt from baseline, and the normal checkout flow passed afterward.
+
 ## I09 - API-use, deadline and funding tracking
 
 Implemented foundation:
@@ -133,6 +248,31 @@ Deferred by decision:
 
 - The final numeric threshold remains unfrozen until development/pilot measurements exist; no value is invented before that evidence.
 
+## Juice Shop registration form scenarios
+
+- A complete generated customer registration and first-login journey is in `features/ui/juiceshop/registration.feature`.
+- The same feature also contains separate form-availability and successful-submission scenarios. Each uses a fresh generated account; successful accounts are recorded without passwords in the existing test-user workbook.
+- `JuiceShopRegistrationIT` executed all three independent scenarios against the local application on 1 December 2026: 3 scenarios and 15 steps passed. The page waits for asynchronous security questions before entering identity data and handles a temporary snackbar covering the question control.
+- These form scenarios are not substitutes for the ten frozen fault pilot candidates or their fifty planned repeats.
+
+## Juice Shop checkout pilot candidate
+
+Implemented and verified:
+
+- A separate pilot-candidate feature file at `features/pilot-candidates/juiceshop/checkout.feature`; it is intentionally excluded from baseline UI smoke tags.
+- Granular page objects for registration, basket, address, delivery, payment and order summary, plus reusable product-grid and generated-data helpers.
+- A complete dynamic browser flow: Apple search, product-detail visit, basket, generated signup, login, address creation, standard delivery, configured synthetic card, order placement and completion assertion.
+- A new random email/password and address are generated on every run. The address uses the requested `QA Test` four-character suffix and seven-digit postal value; the phone number is generated per run.
+- Each created user is appended to `test-data/test-users.xlsx` with application, email, purpose, timestamp and status. Password and security answer are deliberately recorded as `NOT STORED`.
+- Synthetic card holder, card number, month, year and security-question values are centralized in `framework.properties`; page objects do not hardcode them.
+
+Verification evidence:
+
+- Targeted Maven run with the pinned project JDK 21 completed one Cucumber scenario with two passing steps.
+- The run exercised the real local Juice Shop browser flow and reached order completion; the generated user was appended to the workbook.
+
+The feature remains a pilot candidate. It does not claim that the full research pilot, fault injection, reset evidence or threshold measurements are complete.
+
 ## Cards 19, 21, 22 and 35 - pilot prerequisites
 
 Implemented foundation:
@@ -144,7 +284,330 @@ Implemented foundation:
 
 Still required before these cards can be marked Done:
 
-- Connect risk scores to the stored run/result schema.
-- Connect recovery to real locator uniqueness, readiness retry, verifier and independent oracle callbacks.
-- Add application-specific independent oracles for every primary scenario.
-- Execute the pilot with real approved cases and record reset success, oracle outcomes, evidence availability, incomplete causes, false-healing rates and threshold coverage.
+- Connect per-run risk scores and full phase outcomes to an expanded stored result schema.
+- Execute all ten frozen pilot candidates five times through their application workflows and fault/reset scripts.
+- Record false-healing rates, eligible-case coverage and threshold measurements before freezing the final confidence threshold.
+
+Pilot-run audit on 1 December 2026: the smoke readiness gate now allows a ten-second HTTP request so OrangeHRM's observed 3.2-second PHP response is accepted; a clean baseline run passed four UI scenarios and 49 foundation tests. The pilot pipeline now treats a controlled scenario exception as diagnosis input and still invokes the independent oracle after abstention; the focused pipeline test and 50 foundation tests passed. The ten frozen pilot feature scenarios still lack executable application-specific phase wiring and no fifty-repeat result set has been produced. Do not count the baseline or registration runs as pilot repeats.
+
+OrangeHRM form audit on 1 December 2026: `features/ui/orangehrm/employee-creation.feature` now contains a full sign-in, Add Employee, generated-name, submit and saved-personal-details journey plus two smaller form-ready and submission scenarios. The browser run passed all 3 scenarios and 14 steps against the local server; saved first and last names were checked on the resulting personal-details page. The first failing runs exposed an incorrect input selector and an already-used default employee ID; both were corrected from DOM and application-source evidence. These form submissions are UI development runs, not frozen pilot repeats. Frozen pilot record audit remains 0/50; the pilot features have no application-specific step definitions and `LivePilotExecutionService` is not called by a production runner.
+
+Current pilot preflight on 1 December 2026 found another executable gap: all eight source-fault `.patch` files previously referenced by `controlled-fault-variants.yaml` were absent from the application repositories. The OrangeHRM employee-list and Juice Shop search locator patches have now been reconstructed from the exact documented source changes and `git apply --check` passed for both. They are stored under `framework/faults/` so application baseline repositories do not become dirty just by retaining research artifacts; the catalogue and operator scripts now point there. The other six source variants remain missing. `scripts/verify-development-cases.ps1 -SkipTests` must pass with all eight before a source-fault pilot run. Earlier evidence documents prior activation/reset runs, but those historical records do not establish the present checkout's executability. Baseline OrangeHRM form and both-app smoke runs do not replace fault pilot evidence.
+
+The baseline OrangeHRM employee-list oracle no longer reuses the faulted Page Object table locator; it checks the PIM route and independently rendered rows after the page loads. The dashboard root selector was corrected to the class in the application source. `IndependentOracleExecutionIT` then passed both OrangeHRM and Juice Shop live baseline checks. The dashboard check currently establishes only that the page rendered; it does not yet verify the action-summary behavior changed by the frozen regression variant. That behavioral oracle remains incomplete until a baseline expectation and the missing patch are restored and verified.
+
+Completed wiring since the foundation:
+
+- `DiagnosisExecutionService` builds agent-visible evidence from a persisted failed run and invokes the configured bounded AI client.
+- `WebDriverIndependentOracleFactory` registers concrete product-result, employee-list, dashboard and service-health checks for all ten frozen pilot IDs.
+- `LivePilotExecutionService` connects explicit per-slot activation, scenario, diagnosis, safety, recovery, oracle, reset and reset-verification callbacks to the repeat coordinator.
+- `ApplicationRecoveryActionFactory` registers and executes the Juice Shop locator/timing and OrangeHRM locator/login-readiness callbacks; evidence is recorded in `docs/evidence/application-recovery-callbacks.md`.
+- Live Juice Shop diagnosis and independent-oracle executions passed; evidence is recorded in `docs/evidence/live-diagnosis-oracle-wiring.md`.
+
+## Evidence logging card - persistent scenario/action evidence
+
+Implemented foundation:
+
+- Each tagged UI scenario now creates a run folder under `artifacts/results/<scenario>/<run-id>/`.
+- `events.jsonl` records ordered scenario, navigation, locator lookup, click, clear, input and browser-error events; values are sanitized before writing.
+- A sanitized `dom.html` snapshot is captured at scenario teardown for both passed and failed browser scenarios and referenced by a `DOM_SNAPSHOT` event. Browser-startup/teardown failures remain fail-safe and do not create fabricated snapshots.
+- `scenario-result.json` records final status, duration, event-file path, screenshot path and failure summary.
+- Selenium's `EventFiringDecorator` observes browser calls without changing application behavior.
+- UI runners now also emit Cucumber JSON and JUnit reports under `artifacts/results/`.
+- Failure screenshot capture is guarded so a browser-startup failure does not create a secondary exception.
+- Hidden fault metadata, ground truth and oracle results remain outside the agent-visible evidence stream.
+
+Verification: `mvn -q test` passed, including the evidence recorder redaction/order test. A real UI run is still required to populate a browser-event artifact and should be recorded before this card is marked Done.
+
+## Fresh 40-card implementation audit
+
+Audit date: 1 December 2026. The denominator is the 40 numbered Trello delivery cards (01-40); supervisor-confirmation cards and duplicate status cards are excluded. A card is fully verified only when every acceptance criterion has current code or execution evidence. A partial card has an implemented foundation but at least one acceptance criterion is not evidenced. A pending card has no executable implementation or depends on a prerequisite that is not available.
+
+| Classification | Cards | Count | Score |
+| --- | --- | ---: | ---: |
+| Fully verified | 04, 05, 09, 18 | 4 | 4.0 |
+| Partial | 01, 02, 03, 06, 07, 08, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 26, 28, 38 | 23 | 11.5 |
+| Pending | 25, 27, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40 | 13 | 0 |
+
+Strict completion is **4/40 = 10%**. Weighted implementation maturity, counting a partial card as 0.5, is **15.5/40 = 38.75%**. Pilot execution is independently **0/50 = 0%**. The weighted number is a progress measure, not a claim that the research experiment is complete.
+
+Evidence used for this audit: `mvn -q test` passed; both local application health URLs returned HTTP 200; the OrangeHRM employee-form run passed 3 scenarios and 14 steps; the two-application UI smoke run passed 4 scenarios and 22 steps; live baseline oracle checks passed for both applications. The baseline restore precheck currently stops on OrangeHRM local changes, `scripts/verify-development-cases.ps1 -SkipTests` currently stops after the first of eight expected patch artifacts, and no `PILOT-*-repeat-*.json` records exist. Therefore no pilot, held-out, comparison, analysis or final-report card is counted as fully verified.
+
+## Pilot wiring execution audit - 2 December 2026
+
+- All eight controlled source-fault artifacts now pass `scripts/verify-development-cases.ps1 -SkipTests`.
+- Frozen candidate feature files now have explicit application step definitions, source-fault activation, service restart, browser flow, independent-oracle invocation and reset cleanup hooks.
+- A real `PilotCandidatesIT` execution was attempted. The first four Juice Shop source-fault candidates reached their independent oracle checks (`PILOT_ORACLE=...:PASS`), but the environment-fault case and subsequent OrangeHRM cases did not complete because service restart/readiness failed. The run produced no `PILOT-*-repeat-*.json` records.
+- The failure exposed an operational sequencing issue: faulted Juice Shop must be rebuilt before restart and service readiness must be checked. The fault launcher now rebuilds the tracked server before starting it, and failed scenarios have deterministic cleanup. These changes require another clean execution before the candidate phase can be marked verified.
+- Frozen pilot evidence remains **0/50**. Final confidence threshold, held-out experiments and result analysis remain blocked on successful recorded pilot runs.
+
+Execution update (superseded by the lifecycle audit below): the earlier Juice Shop run completed 5/5 scenarios and 25/25 steps; the earlier OrangeHRM run exposed the lifecycle defect. No repeat-record files were created by that candidate smoke runner.
+
+## Automation lifecycle fix audit - 2 December 2026
+
+Implemented and execution-verified:
+
+- Pilot cleanup now runs before browser shutdown through explicit Cucumber hook ordering.
+- Reset failure opens a fail-fast pilot gate; later pilot scenarios cannot start after an unverified reset.
+- Service restart creates a fresh WebDriver session before DOM-level baseline verification.
+- WebDriverManager now resolves the exact ChromeDriver version recorded in `environment.properties`, preventing automatic patch-version drift.
+- Controlled login failures are treated as diagnosis inputs rather than uncaught step failures.
+
+Execution evidence:
+
+- OrangeHRM pilot subset: **5 scenarios, 25 steps passed**.
+- Juice Shop pilot subset: **5 scenarios, 25 steps passed**.
+- `mvn -q test-compile` passed.
+- `mvn -q test` passed.
+- All eight source-fault patch checks passed.
+
+This verifies the candidate lifecycle and reset boundary. It does not create the required 50 repeat records; pilot repetition, diagnosis/recovery decisions, threshold measurements and held-out evaluation remain separate research execution stages.
+
+## Pilot repeat execution audit - 2 December 2026
+
+The repeat runner executed the ten frozen pilot-candidate tags five times each and persisted one record per attempt under `artifacts/results/`:
+
+- **50/50 records present**: `PILOT-*-repeat-*.json`.
+- **10/10 candidate scenarios have exactly 5 records each**.
+- **50/50 records have status `PASSED`**.
+- The recorded candidates cover five OrangeHRM IDs and five Juice Shop IDs across locator, timing, regression and environment/service categories.
+- `mvn -q test` passed after the repeat run.
+- Both local application health URLs returned HTTP 200 after the run was completed and the servers were restarted.
+
+This closes the separately requested candidate-repeat execution record requirement. These records establish Cucumber application-flow execution and repeat persistence; they do not by themselves claim that live AI diagnosis, automatic recovery, threshold selection, held-out comparison or final research analysis has been completed.
+
+## Pilot feasibility audit implementation - 2 December 2026
+
+Card 35 now has a repeatable audit command: `scripts/audit-pilot-feasibility.ps1`. It reads the authoritative pilot register and persisted repeat records, rejects missing or unexpected candidates, requires exactly five records per retained candidate, rejects non-`PASSED` records, checks both local application health URLs, and writes `artifacts/pilot-feasibility-report.json`. The command completed with `PILOT_SCENARIOS=10`, `PILOT_RECORDS=50`, `PILOT_PASSED=50`, `PILOT_RECORD_SET_ACCEPTANCE=True`, `ORANGEHRM_HEALTH=True` and `JUICESHOP_HEALTH=True`.
+
+The audit deliberately records the remaining schema boundary instead of inventing measurements: per-repeat evidence paths, diagnosis output, risk decision, recovery result and oracle outcome are not fields in the current `ScenarioRunRecord`. Therefore this implementation verifies candidate repeatability and application availability, but does not claim final confidence-threshold selection or complete AI/healing feasibility analysis.
+## Current full-record persistence audit (2 December 2026)
+
+The pilot step lifecycle now writes versioned `pilot-execution-v1` records under the configured full-results directory. Each record contains the evidence path, diagnosis/API usage snapshot, risk assessment, safety decision, recovery result, independent-oracle result and reset verification. The append-only store rejects duplicate repeat keys; an existing record is never silently overwritten.
+
+Execution evidence currently shows the persistence path working for the recorded runs. However, the results folders contain historical and corrected outputs together, rather than one clean authoritative 50-record set. The strict audit therefore does not claim pilot completion until one directory contains exactly the ten frozen scenario IDs, five full records per ID, and every record passes the schema/diagnosis/risk/oracle/reset checks.
+
+The current recorded safety reason is `threshold-not-frozen`, so recovery is intentionally denied. Where the four risk-factor inputs are unavailable, the record stores `UNKNOWN` with `evidenceComplete=false`; it does not invent a risk score. API token/latency usage is captured; estimated cost remains null when the provider response does not expose pricing. Final threshold selection, recovery-rate analysis and held-out evaluation remain separate requirements and cannot be marked complete from these persistence records alone.
+
+Use `scripts/audit-pilot-feasibility.ps1 -FullResultsDirectory <authoritative-full-results-directory>` after a clean execution. The command reports both the basic repeat set and the expanded full-record acceptance separately and fails closed on missing, duplicate or incomplete records.
+
+Point 1 boundary verification: `PilotRepeatOutputBoundaryTest` passed for new-directory creation and rejection of an existing dataset. A direct runner invocation against the current non-empty `artifacts/results` also failed before any scenario started with `Pilot output directory must be new or empty`. This confirms that historical output cannot be silently mixed into a new pilot run.
+
+## Point 2 execution blocker (2 December 2026)
+
+The fresh authoritative run was started only after both HTTP health checks returned 200. Fifteen records were persisted before the runner stopped on `PILOT-ORANGEHRM-REGRESSION-EMPLOYEE-LIST-001` repeat 5. The failed repeat was retained as `INCOMPLETE`; it was not overwritten.
+
+Manual verification found the actual blocker: MariaDB crashed with InnoDB page/tablespace corruption and OrangeHRM returned a fatal PDO connection error. The configured database snapshot `artifacts/baselines/orangehrm_research.sql` is not present, so an application database restore cannot be performed from a verified project artifact. The runner was therefore stopped fail-closed and both application servers were stopped. The remaining 35-repeat execution must not be retried until a verified OrangeHRM database baseline/snapshot is restored and both the database and login page pass independent health checks.
+
+## OrangeHRM locator-recovery blocker audit - 4 December 2026
+
+The source-fault launcher now rebuilds the OrangeHRM Vue client with the repository's verified `src/client/package.json` `build` script (`vue-cli-service build --dest ../../web/dist`) after a source patch and before Apache serves the application. PowerShell parsing passed, and the production build completed successfully.
+
+The first live retry exposed a separate environment fault: MariaDB had two `mysqld` processes and the `mysql` Aria grant tables contained checksum corruption. HTTP inspection showed OrangeHRM returning a PHP PDO `1044 Access denied` error, so Selenium could not reach the login or employee page. The stale process was stopped, the documented `mysqlcheck --auto-repair --extended --databases mysql` repair completed, and the existing `orangehrm_app` accounts were granted access to `orangehrm_research` without changing credentials. Independent HTTP verification then returned the OrangeHRM HTML login page instead of the fatal database error.
+
+Fresh controlled execution evidence:
+
+- Scenario: `PILOT-ORANGEHRM-LOCATOR-EMPLOYEE-LIST-001`, threshold `60`, condition `P_CONFIDENCE`, explicit development permissions.
+- `RISK_FACTS_VALIDATION valid=true`; all four approved facts persisted from `events.jsonl` with score `0`.
+- Live diagnosis: `abstained=false`, `diagnosisReason=diagnosed`.
+- Safety: `recoveryPermitted=true`, `safetyReason=recovery-permitted`.
+- Recovery: `executed=true`, `reason=recovery-executed`.
+- Independent employee-list oracle: `PASS`.
+- Scenario result: `PASSED`; OrangeHRM baseline reset and verified; source restored to `orangehrm-employee-list`.
+- Evidence directory: `artifacts/results/OrangeHRM_employee-list_locator_drift_candidate/2026-12-04T05-26-34.135121500Z-c9c8a2e6/`.
+
+This resolves and verifies the OrangeHRM compiled-asset/database environment blocker and one real application-specific recovery callback. It does not claim that the complete 5-condition x 4-threshold comparison matrix or the full 50-run research measurement is complete.
+
+## Comparison-matrix execution boundary - 4 December 2026
+
+The live matrix driver is now implemented at `scripts/run-comparison-matrix.ps1`. It requires a new/empty output directory, an explicit map of exactly ten approved per-run risk-review files, the approved dataset (`development` or `pilot`), an explicit scenario-permission flag, an explicit hard-stop value, and the verified B2 sandbox manifest. It generates a plan before execution and loops the five confirmed conditions, four thresholds and five frozen repeats for every mapped candidate. Any missing, duplicate or unverified input stops the run before a browser starts.
+
+The tracked `config/comparison-review-map.properties.example` is only a format template. It intentionally contains no invented review paths or scores. Until the ten current fresh review paths are explicitly mapped, the matrix driver must remain in plan/input-validation state; historical 50-record evidence is not silently reused.
+
+The explicit map is now present at `config/comparison-review-map.properties`, with ten approved fresh review files. Plan-only audit passed with exactly `MATRIX_PLAN_ENTRIES=1000` (5 conditions x 4 thresholds x 10 candidates x 5 repeats), and the generated plan is retained under `artifacts/results/comparison-matrix-plan-2026-12-04/matrix-plan.json`. The plan is not research execution evidence; the 1,000 live browser entries still need to be executed and independently audited before comparison results or a final threshold can be claimed.
+
+## Revised comparison target (4 December 2026)
+
+The earlier 1,000-record target is superseded for the official comparison run. The
+revised runner configuration uses the dedicated
+`config/comparison-review-map-360.properties` map, six frozen scenarios and three
+repetitions: `5 conditions × 4 thresholds × 6 scenarios × 3 repetitions = 360`.
+The plan-only audit passed with `MATRIX_PLAN_ENTRIES=360` in
+`artifacts/results/comparison-matrix-plan-2026-12-04-360-v2/matrix-plan.json`.
+The prior 1,000-run process was stopped and its records remain historical; they are
+not mixed into the revised 360-record dataset.
+### Card 22 oracle measurement reporting (4 December 2026)
+
+`OracleMeasurementReport` and `scripts/audit-oracle-measurements.ps1` now scan only
+`pilot-execution-v1` records and report explicit overall and per-scenario
+denominators. PASS, FAIL, UNKNOWN and NOT_EXECUTED remain separate; unrelated
+planning JSON is excluded. Targeted unit and live baseline oracle tests passed.
+The current 50-record audit reports denominator 50, oracle executed 40, PASS 28,
+FAIL 11, UNKNOWN 1 and NOT_EXECUTED 10. This completes the reporting/denominator
+implementation, but does not claim that the missing oracle executions or a fresh
+comparison matrix have been run.
+
+## OrangeHRM database baseline recovery and smoke verification (4 December 2026)
+
+The earlier database blocker was re-audited against the workspace. Both tracked
+MariaDB dumps were found under `artifacts/baselines`; the authoritative
+`orangehrm_research.sql` SHA-256 is
+`A93530DFDA9913EBAD57EF79C6913420EF7B5ACE0E9AA2C5A3FFD9696A483192`.
+The original XAMPP data directory remains preserved because its InnoDB corruption
+was independently recorded. A separate `runtime/xampp/mysql/data-recovery-20261204`
+directory was initialized and the dump was imported through stdin with a checked
+exit code. The exact `orangehrm_app` credentials were read from the checked-in
+OrangeHRM `lib/confs/Conf.php`; the account was recreated only in the recovery
+directory and granted access to `orangehrm_research`.
+
+The restore script now fails closed: it no longer uses an interactive `source`
+command, recreates the application grant, and verifies both `hs_hr_employee` and
+`hs_hr_config` before reporting success. PowerShell parsing passed. A real restore
+completed with exit code 0; root and application-user queries both returned an
+employee count of 2 and the `instance.identifier` row. The launcher now uses the
+verified recovery data directory through `my-research-recovery.ini` and validates
+the schema query in addition to `mysqladmin ping`.
+
+Independent HTTP verification returned OrangeHRM login HTML without PDO/fatal/Access
+Denied output. The OrangeHRM UI smoke flow then passed after separating the
+source-backed employee-list page-container readiness check from the table locator
+used by locator-drift detection. Maven unit tests passed (85 tests), and the
+OrangeHRM-only UI smoke run passed. This resolves the database baseline prerequisite;
+the fresh 360-record comparison matrix still requires its own execution and audit.
+
+## Backlog implementation audit before the 360-run matrix (4 December 2026)
+
+Frozen-configuration guard tests passed, and the OrangeHRM employee-list workflow
+was corrected to use the page-container readiness condition rather than the table
+locator used by locator-drift detection. The Juice Shop overlay handler now waits
+for the asynchronous welcome-modal backdrop to clear before reusable search,
+product-detail and basket actions. Targeted OrangeHRM employee creation (3
+scenarios/14 steps), Juice Shop checkout (1/8 steps) and Juice Shop registration
+(3/15 steps) executions passed.
+
+The committed development-fault verification script passed for all eight source
+patches and required environment scripts. This verifies patch applicability and
+reversibility artifacts; it is not a claim that all fault variants have already
+been run as research measurements. The full Maven suite also passed. Cards 07,
+08, 09, 10, 11, 12, 13, 15, 16, 17, 18, 20 and 23 were updated with command
+evidence and moved to Done. Card 06 remains open because the frozen-configuration
+guard is unit-verified but is not yet integrated into a held-out execution entry
+point. Cards 24-27 require live application fault executions for their full
+acceptance criteria; artifact verification alone does not close them. The 360-run
+matrix remains deliberately unstarted.
+
+## In-progress card re-audit (4 December 2026)
+
+The eight cards currently in Trello In Progress were rechecked. Targeted
+recovery, oracle, pilot-pipeline, comparison, sandbox and record-store tests
+passed, and both application health URLs were independently reachable after
+restoring the OrangeHRM timing patch. Cards 21 and 22 still require fresh live
+records proving recovery/original-assertion/oracle/reset phases; Card 35 still
+requires valid pilot feasibility records. Cards 24-27 have verified reversible
+artifacts and tests, but their full acceptance criteria require live fault
+activation and application-specific outcome evidence. Card 06 has the held-out
+guard at the orchestration boundary, while the active matrix entry point still
+does not invoke that held-out method. No card was marked Done without its
+acceptance evidence.
+
+## Card 06 held-out runner integration (4 December 2026)
+
+The comparison runner now accepts the `held-out` dataset only with an explicit
+frozen configuration manifest and effective configuration file. It canonicalizes
+non-secret key/value settings, verifies the SHA-256 digest, and fails before plan
+or browser execution when the manifest is missing or the settings differ. A
+negative invocation failed with the required missing-manifest message. A positive
+plan-only invocation using a generated test manifest passed with
+`MATRIX_PLAN_ENTRIES=360`. Java `FrozenConfigurationGuardTest` and
+`ComparisonOrchestratorTest` also passed. The test manifest is measurement evidence
+only; no held-out browser run was started.
+
+## Card 27 controlled genuine-regression executions (5 December 2026)
+
+Four application-specific genuine-regression candidates were executed against
+the locally hosted applications after their source faults were activated. Each
+run produced a complete persisted record containing the browser steps, live AI
+diagnosis, four-factor risk evidence, safety decision, recovery phase, independent
+oracle result, reset verification and API usage. The scenario evidence records are:
+
+- OrangeHRM employee list: `artifacts/results/pre-matrix-orange-regression-employee-20261205-r2/PILOT-ORANGEHRM-REGRESSION-EMPLOYEE-LIST-001-repeat-1-full.json`
+- OrangeHRM dashboard action summary: `artifacts/results/pre-matrix-orange-dashboard-20261205-r4/PILOT-ORANGEHRM-REGRESSION-DASHBOARD-001-repeat-1-full.json`
+- Juice Shop Apple search: `artifacts/results/pre-matrix-juice-apple-20261205-r15/PILOT-JUICESHOP-REGRESSION-SEARCH-APPLE-001-repeat-1-full.json`
+- Juice Shop Banana search: `artifacts/results/pre-matrix-juice-banana-20261205-r7/PILOT-JUICESHOP-REGRESSION-SEARCH-BANANA-001-repeat-1-full.json`
+
+All four records have `status=PASSED`, `diagnosis.primaryCause=GENUINE_REGRESSION`,
+an executed independent oracle with `outcome=FAIL`, and `reset.verified=true`.
+The OrangeHRM oracles independently observed the intentionally empty employee list
+or missing dashboard action-summary widget. The Juice Shop oracles independently
+observed that the faulted search did not expose a valid expected result state.
+The API usage section is populated for each run (one request, within the deadline).
+
+Recovery was attempted but not executed for these genuine-regression variants,
+with the persisted reason `recovery-callback-unavailable`. This is an explicit
+fail-closed result: no approved recovery callback exists for an application
+behaviour defect, so the framework did not invent or apply a recovery action.
+The source patches were reset after each run and the baseline reset gate verified.
+
+This closes the live application-fault and independent-oracle evidence required
+for Card 27. It does not close Cards 21, 22 or 35, and it is not evidence that the
+revised 360-record comparison matrix has been executed.
+
+## Oracle/recovery re-audit after Card 27 (5 December 2026)
+
+The live oracle integration tests initially exposed two test-harness defects, not
+application-oracle ambiguity: the baseline test used genuine-regression IDs (whose
+contract is to return `FAIL`) and the Juice Shop result helper treated the paginator's
+initial `0 of 0` state as a settled empty result. The baseline test now uses dedicated
+baseline oracle IDs and the helper waits for an application product or the explicit
+empty-state component. The optional Juice Shop overlay dismissal also clicks the
+application-owned backdrop when the asynchronous welcome modal remains present.
+
+Re-audit command:
+`mvn -q -Dtest=ApplicationRecoveryCallbacksIT,RecoveryActionRegistryTest,IndependentOracleExecutionIT,OracleMeasurementReportTest test`
+
+Result: exit code `0`. This verifies the independent baseline oracles and recovery
+registry tests against both local applications. It does not change the historical
+pilot records and does not claim that the 360-record matrix has run.
+
+## Candidate recovery re-audit (5 December 2026)
+
+Two fresh P-Confidence candidate measurements were executed with threshold 60 and
+complete source-backed risk facts:
+
+- OrangeHRM locator: `artifacts/results/current-audit-P-confidence-60-orange-locator-1/PILOT-ORANGEHRM-LOCATOR-EMPLOYEE-LIST-001-repeat-1-full.json`
+- OrangeHRM timing: `artifacts/results/current-audit-P-confidence-60-orange-timing-1/PILOT-ORANGEHRM-TIMING-LOGIN-001-repeat-1-full.json`
+
+Both records have complete LOW risk evidence, `recovery.executed=true`, original
+assertion success, independent oracle `PASS`, reset verification true and one API
+request within the deadline. The Juice Shop locator callback selector was aligned
+with both source/runtime-verified search labels and compile/recovery tests passed.
+A fresh Juice Shop locator measurement still recorded
+`recovery-callback-unavailable` because the search control was not present at the
+callback point; that record is retained and does not count as successful recovery.
+
+This advances Card 21 evidence but does not complete it. The full 360-record matrix,
+all candidate thresholds, complete Juice Shop recovery coverage, oracle denominator
+closure and statistical analysis remain pending.
+## Recovery lifecycle re-audit (5 December 2026, latest)
+
+- The Juice Shop locator candidate now uses the source-backed distinction: clean baseline `Open search`; injected variant `Open product search`.
+- Fault activation now rebuilds the frontend and restarts only the Node process owning port 3000; non-Node listeners are refused.
+- The callback returns from the observed `#/search` route to `#/`, executes the approved alternate locator, and a fresh live candidate record verified `recovery.executed=true` and `reset.verified=true`.
+- The same record did not verify the post-recovery Apple result grid within the configured 10-second readiness limit; therefore Juice locator recovery/oracle closure remains In Progress.
+- No full comparison-matrix or threshold result was counted from this run.
+## Juice Shop locator recovery re-audit (5 December 2026, latest)
+
+- Manual browser verification confirmed that the faulted Juice Shop still supports the Apple search and exposes the expected result products.
+- The automation defect was an SPA lifecycle race: after the controlled service restart, the existing WebDriver was stale and the first hash navigation could initialise before the product datasource was attached.
+- The pilot activation path now creates a fresh WebDriver after the faulted service restart. The reusable search component also reloads the same observed `/search?q=Apple` route once after `app-root` is present, then waits for an application-owned result or empty-result state.
+- Compile verification passed with `mvn -q -DskipTests compile`.
+- Fresh approved candidate execution: `artifacts/results/recovery-audit-juice-locator-fixed-20261205-r3/PILOT-JUICESHOP-LOCATOR-SEARCH-APPLE-001-repeat-2-full.json`.
+- Execution evidence: recovery `executed=true` (`recovery-executed`), original assertion `passed=true`, independent oracle `PASS` (`visible=true, empty=false`), and reset verification `true`.
+- Diagnosis in this run was `ENVIRONMENT_FAILURE` with 15% confidence; this run verifies the recovery/result/oracle lifecycle, not a final diagnosis-quality or threshold conclusion.
+- The focused Cucumber scenario passed 1 scenario and 7 steps. The full comparison matrix remains separate and is not claimed complete by this run.
+- The diagnosis evidence contamination was fixed by recording the caught authenticated-flow exception as `CONTROLLED_FLOW_FAILURE` and promoting that observed failure into the agent-visible evidence package when no Cucumber step exception exists.
+- Fresh re-audit: `artifacts/results/recovery-audit-juice-locator-fixed-20261205-r4/PILOT-JUICESHOP-LOCATOR-SEARCH-APPLE-001-repeat-3-full.json` diagnosed `LOCATOR_DRIFT` with 62% confidence; recovery executed, original assertion passed, oracle `PASS`, and reset verified.
+- The AI call completed through the primary transport (`attempts=1`, outcome `diagnosed`). Transient startup browser errors remain retained in raw events for auditability, but they no longer replace the explicit controlled-flow failure in the agent-visible diagnosis contract.
+- Re-audit execution (5 December 2026): `artifacts/results/recovery-audit-juice-locator-fixed-20261205-r5/PILOT-JUICESHOP-LOCATOR-SEARCH-APPLE-001-repeat-4-full.json` again produced `LOCATOR_DRIFT` (60% confidence), recovery executed, original assertion passed, oracle `PASS`, reset verified, and complete risk evidence. This confirms the evidence-package fix is repeatable.
+- Evidence-phase classification implementation and audit (5 December 2026): raw browser events now carry `READINESS_GATE` during startup/retry checks, the caught injected-flow exception is persisted as `CONTROLLED_FLOW_FAILURE`, and `diagnosis-input.json` stores the exact sanitized agent-visible view. Compile plus evidence unit tests passed. Fresh execution persisted 20 readiness events, 1 controlled-flow failure and the diagnosis input file. That run could not complete live diagnosis because both bounded API transports hit `SSLHandshakeException`; recovery denial and oracle `UNKNOWN` were therefore fail-closed and not counted as application evidence.
+- Minor evidence-gap audit (5 December 2026): controlled failures now include the Cucumber step name, a failure-time DOM snapshot is captured before diagnosis, and `EvidencePackageFactoryTest` covers the controlled-failure path. Fresh execution `artifacts/results/evidence-phase-audit-20261205-r3/PILOT-JUICESHOP-LOCATOR-SEARCH-APPLE-001-repeat-2-full.json` verified `LOCATOR_DRIFT` (70%), recovery executed, original assertion passed, oracle `PASS`, reset verified, `diagnosis-input.json` present, and the failure DOM file present. Compile and the factory test passed.

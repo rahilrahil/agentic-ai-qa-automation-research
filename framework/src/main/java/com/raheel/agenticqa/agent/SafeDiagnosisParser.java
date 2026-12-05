@@ -18,7 +18,17 @@ public final class SafeDiagnosisParser {
             return ParseResult.abstained("AI response was missing");
         }
         try {
-            JsonNode root = mapper.readTree(responseBody);
+            String normalized = responseBody.trim();
+            if (normalized.startsWith("```") && normalized.endsWith("```")) {
+                normalized = normalized.substring(3, normalized.length() - 3).trim();
+                if (normalized.startsWith("json")) normalized = normalized.substring(4).trim();
+            }
+            int firstObject = normalized.indexOf('{');
+            int lastObject = normalized.lastIndexOf('}');
+            if (firstObject >= 0 && lastObject > firstObject) {
+                normalized = normalized.substring(firstObject, lastObject + 1);
+            }
+            JsonNode root = mapper.readTree(normalized);
             String primary = text(root, "primaryCause");
             JsonNode alternativesNode = root.get("alternatives");
             if (alternativesNode == null || !alternativesNode.isArray() || alternativesNode.size() > 2) {

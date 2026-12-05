@@ -20,7 +20,7 @@ public final class OrangeHrmAdapter implements ApplicationAdapter {
     @Override
     public void openBaseline(WebDriver driver, FrameworkConfig config) {
         FrameworkConfig.ApplicationConfig app = config.application(application());
-        new OrangeHrmLoginPage(driver, config.runtime().standardTimeoutSeconds()).open(app.baseUrl());
+        new OrangeHrmLoginPage(driver, config.runtime().readinessTimeoutSeconds()).open(app.baseUrl());
     }
 
     @Override
@@ -31,7 +31,7 @@ public final class OrangeHrmAdapter implements ApplicationAdapter {
     @Override
     public void login(WebDriver driver, FrameworkConfig config, Credentials credentials) {
         FrameworkConfig.ApplicationConfig app = config.application(application());
-        new OrangeHrmLoginPage(driver, config.runtime().standardTimeoutSeconds())
+        new OrangeHrmLoginPage(driver, config.runtime().readinessTimeoutSeconds())
                 .open(app.baseUrl())
                 .loginAs(credentials.username(), credentials.password());
     }
@@ -50,7 +50,7 @@ public final class OrangeHrmAdapter implements ApplicationAdapter {
 
     @Override
     public boolean basicFlowSucceeded(WebDriver driver, FrameworkConfig config) {
-        return new EmployeeListPage(driver, config.runtime().standardTimeoutSeconds()).isReady();
+        return new EmployeeListPage(driver, config.runtime().standardTimeoutSeconds()).pageIsReady();
     }
 
     @Override

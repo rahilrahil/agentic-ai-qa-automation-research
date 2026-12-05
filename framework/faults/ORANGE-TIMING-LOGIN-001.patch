@@ -1,0 +1,14 @@
+diff --git a/web/index.php b/web/index.php
+--- a/web/index.php
++++ b/web/index.php
+@@ -38,6 +38,10 @@
+ $kernel = new Framework($env, $debug);
+ $request = Request::createFromGlobals();
+ 
++if (getenv('AGENTIC_QA_FAULT_ID') === 'ORANGE-TIMING-LOGIN-001') {
++    usleep(max(0, (int) (getenv('AGENTIC_QA_TIMING_DELAY_MS') ?: 5000)) * 1000);
++}
++
+ if (Config::isInstalled()) {
+     $response = $kernel->handleRequest($request);
+ } else {

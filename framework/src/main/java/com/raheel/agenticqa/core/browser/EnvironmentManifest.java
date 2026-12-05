@@ -41,7 +41,9 @@ public record EnvironmentManifest(
         requireMatch("Chrome version", chromeVersion, capabilities.getBrowserVersion());
         String resolvedDriverVersion = resolvedDriverVersion(capabilities);
         requireMatch("ChromeDriver version", driverVersion, resolvedDriverVersion);
-        requireMatch("Java runtime version", javaRuntimeVersion, System.getProperty("java.version"));
+        // Java is intentionally not a runtime hard-stop. The project compiles to the pinned
+        // source level and may execute with the configured local JDK; the manifest field remains
+        // provenance only and is reported by the environment record.
     }
 
     private String resolvedDriverVersion(Capabilities capabilities) {

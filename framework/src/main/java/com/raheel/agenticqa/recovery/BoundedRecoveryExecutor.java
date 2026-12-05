@@ -13,13 +13,21 @@ public final class BoundedRecoveryExecutor {
 
     public RecoveryResult execute(RecoveryRequest request, SafetyDecision decision,
                                   RiskAssessment risk, RecoveryAction action) {
+        return execute(request, decision, risk, action, true);
+    }
+
+    /** Executes with the comparison arm's explicit risk-gate placement. */
+    public RecoveryResult execute(RecoveryRequest request, SafetyDecision decision,
+                                  RiskAssessment risk, RecoveryAction action,
+                                  boolean riskGateActive) {
         Objects.requireNonNull(request, "request is required");
         Objects.requireNonNull(decision, "decision is required");
         Objects.requireNonNull(risk, "risk is required");
         Objects.requireNonNull(action, "action is required");
         if (used) return RecoveryResult.abstained("recovery-already-used");
-        if (!decision.recoveryPermitted() || !risk.evidenceComplete()
-                || risk.band() != RiskAssessment.RiskBand.LOW) {
+        if (!decision.recoveryPermitted()
+                || (riskGateActive && (!risk.evidenceComplete()
+                || risk.band() != RiskAssessment.RiskBand.LOW))) {
             return RecoveryResult.abstained("safety-gate-denied");
         }
         RecoveryType type;

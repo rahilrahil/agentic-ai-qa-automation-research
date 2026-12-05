@@ -1,0 +1,10 @@
+# Per-run facts must be completed from permitted live evidence only.
+# Enum values are fixed; missing/invalid values fail closed.
+risk.fact.targetAmbiguity=SINGLE_INTENT_MATCH
+risk.fact.evidenceConflict=SOURCES_AGREE
+risk.fact.actionImpact=READ_ONLY_IDEMPOTENT_RESETTABLE
+risk.fact.sideEffectSignal=EXPECTED_INTACT
+risk.fact.source.TARGET_AMBIGUITY=events.jsonl
+risk.fact.source.EVIDENCE_CONFLICT=events.jsonl
+risk.fact.source.ACTION_IMPACT_OR_REVERSIBILITY=events.jsonl
+risk.fact.source.REGRESSION_OR_SIDE_EFFECT_SIGNAL=events.jsonl

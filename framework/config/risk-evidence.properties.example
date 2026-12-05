@@ -1,0 +1,20 @@
+# Per-run risk evidence template. Do not fill these values from memory.
+# Each score must be 0, 1 or 2 and every score must have a source-backed evidence statement.
+# Proposal rubric:
+# TARGET_AMBIGUITY: 0 one intent-matched target; 1 one leading plausible target; 2 multiple plausible targets.
+# EVIDENCE_CONFLICT: 0 sources agree; 1 incomplete but not contradictory; 2 sources conflict.
+# ACTION_IMPACT_OR_REVERSIBILITY: 0 read-only/idempotent/resettable; 1 state-changing but reversible; 2 irreversible/not safely resettable.
+# REGRESSION_OR_SIDE_EFFECT_SIGNAL: 0 expected behavior intact; 1 concern; 2 direct wrong-behavior/side-effect evidence.
+# The actual risk-evidence.properties file is local-only and must not be committed.
+risk.TARGET_AMBIGUITY.score=
+risk.TARGET_AMBIGUITY.source=
+risk.TARGET_AMBIGUITY.evidence=
+risk.EVIDENCE_CONFLICT.score=
+risk.EVIDENCE_CONFLICT.source=
+risk.EVIDENCE_CONFLICT.evidence=
+risk.ACTION_IMPACT_OR_REVERSIBILITY.score=
+risk.ACTION_IMPACT_OR_REVERSIBILITY.source=
+risk.ACTION_IMPACT_OR_REVERSIBILITY.evidence=
+risk.REGRESSION_OR_SIDE_EFFECT_SIGNAL.score=
+risk.REGRESSION_OR_SIDE_EFFECT_SIGNAL.source=
+risk.REGRESSION_OR_SIDE_EFFECT_SIGNAL.evidence=

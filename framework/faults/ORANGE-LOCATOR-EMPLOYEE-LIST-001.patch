@@ -1,0 +1,6 @@
+diff --git a/src/client/src/orangehrmPimPlugin/pages/employee/Employee.vue b/src/client/src/orangehrmPimPlugin/pages/employee/Employee.vue
+--- a/src/client/src/orangehrmPimPlugin/pages/employee/Employee.vue
++++ b/src/client/src/orangehrmPimPlugin/pages/employee/Employee.vue
+@@ -106,1 +106,1 @@
+-          class="orangehrm-employee-list"
++          class="orangehrm-employee-grid"

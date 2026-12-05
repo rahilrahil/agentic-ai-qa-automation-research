@@ -25,7 +25,8 @@ function Wait-ResearchUrl {
     $Deadline = [DateTime]::UtcNow.AddSeconds($StartupTimeoutSeconds)
     do {
         try {
-            $Response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 2
+            # OrangeHRM's PHP cold request can take over two seconds even when healthy.
+            $Response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 10
             if ($Response.StatusCode -ge 200 -and $Response.StatusCode -lt 500) {
                 return
             }

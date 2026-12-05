@@ -6,8 +6,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ResearchRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
+$FrameworkRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $ApplicationRoot = Join-Path $ResearchRoot 'applications\juice-shop-20.3.0'
-$PatchPath = Join-Path $ApplicationRoot 'faults\JUICE-LOCATOR-SEARCH-APPLE-001.patch'
+$PatchPath = Join-Path $FrameworkRoot 'faults\JUICE-LOCATOR-SEARCH-APPLE-001.patch'
 $RelativeSourcePath = 'frontend\src\app\mat-search-bar\mat-search-bar.component.html'
 $SourcePath = Join-Path $ApplicationRoot $RelativeSourcePath
 
@@ -20,7 +21,7 @@ if ($Mode -eq 'Activate') {
     if ($LASTEXITCODE -ne 0) {
         throw 'Fault patch cannot be applied to the clean Juice Shop source baseline.'
     }
-    & git -C $ApplicationRoot apply --ignore-whitespace $PatchPath
+    & git -C $ApplicationRoot apply --ignore-whitespace --recount --unidiff-zero $PatchPath
     if ($LASTEXITCODE -ne 0) {
         throw 'Fault patch activation failed.'
     }
@@ -35,7 +36,7 @@ if ($Mode -eq 'Activate') {
 if ($LASTEXITCODE -ne 0) {
     throw 'Fault patch cannot be reversed; the application source is not in the expected activated state.'
 }
-& git -C $ApplicationRoot apply --ignore-whitespace --reverse $PatchPath
+& git -C $ApplicationRoot apply --ignore-whitespace --recount --unidiff-zero --reverse $PatchPath
 if ($LASTEXITCODE -ne 0) {
     throw 'Fault patch reset failed.'
 }

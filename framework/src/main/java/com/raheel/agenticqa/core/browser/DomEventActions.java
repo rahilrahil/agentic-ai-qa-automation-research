@@ -21,19 +21,16 @@ public final class DomEventActions {
 
     public void enterTextAndSubmit(By inputLocator, String value) {
         WebElement input = driver.findElement(inputLocator);
-
-        // Angular listens to both events: input updates ngModel and keyup.enter
-        // invokes the search route. Dispatching them mirrors the component contract.
+        // Set the value and dispatch the application-owned input/keyup events. This
+        // avoids clear/sendKeys failures during the component's expand transition
+        // while preserving Angular ngModelChange and keyup.enter behavior.
         ((JavascriptExecutor) driver).executeScript("""
                 const input = arguments[0];
+                input.focus();
                 input.value = arguments[1];
                 input.dispatchEvent(new Event('input', { bubbles: true }));
                 input.dispatchEvent(new KeyboardEvent('keyup', {
-                    key: 'Enter',
-                    code: 'Enter',
-                    keyCode: 13,
-                    which: 13,
-                    bubbles: true
+                    key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true
                 }));
                 """, input, value);
     }
