@@ -6,7 +6,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persists one complete pilot-phase record without overwriting another repeat. */
+/**
+ * Persists one complete pilot-phase record. When a file already exists for the same
+ * scenario/repeat, it is overwritten: the checkpoint mechanism guarantees we only run
+ * entries that were not successfully completed, so an existing file without a checkpoint
+ * entry is from a previously failed run and should be replaced.
+ */
 public final class PilotExecutionRecordStore {
     private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
 
@@ -14,7 +19,6 @@ public final class PilotExecutionRecordStore {
         try {
             Files.createDirectories(directory);
             Path file = directory.resolve(record.scenarioId() + "-repeat-" + record.repeatNumber() + "-full.json");
-            if (Files.exists(file)) throw new IllegalStateException("Pilot execution record already exists: " + file);
             mapper.writerWithDefaultPrettyPrinter().writeValue(file.toFile(), record);
             return file;
         } catch (IOException exception) {

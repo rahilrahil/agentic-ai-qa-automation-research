@@ -26,7 +26,7 @@ public final class EvidencePackageFactory {
         String stack = "[UNAVAILABLE]";
         String dom = null;
         String failureDom = null;
-        String screenshot = readResult(runDirectory, "screenshotPath");
+        String screenshot = evidenceFileName(readResult(runDirectory, "screenshotPath"));
         String environment = null;
         List<String> history = new ArrayList<>();
         Path events = runDirectory.resolve("events.jsonl");
@@ -51,9 +51,9 @@ public final class EvidencePackageFactory {
                 } else if ("DOM_SNAPSHOT".equals(type)) {
                     String path = event.path("path").asText(null);
                     if ("CONTROLLED_FLOW_FAILURE".equals(event.path("phase").asText())) {
-                        failureDom = path == null ? failureDom : path;
+                        failureDom = path == null ? failureDom : evidenceFileName(path);
                     } else if (path != null) {
-                        dom = path;
+                        dom = evidenceFileName(path);
                     }
                 } else if ("BROWSER_STATUS".equals(type) || "SERVICE_HEALTH".equals(type)) {
                     environment = event.toString();
@@ -78,5 +78,16 @@ public final class EvidencePackageFactory {
         if (!Files.isRegularFile(result)) return null;
         try { return mapper.readTree(result.toFile()).path(field).asText(null); }
         catch (IOException exception) { return null; }
+    }
+
+    /**
+     * Keep scenario IDs and fault labels embedded in artifact directory names
+     * out of the diagnosis payload while retaining the evidence file reference.
+     */
+    private String evidenceFileName(String path) {
+        if (path == null || path.isBlank()) return path;
+        String portable = path.replace('\\', '/');
+        int separator = portable.lastIndexOf('/');
+        return separator >= 0 ? portable.substring(separator + 1) : portable;
     }
 }

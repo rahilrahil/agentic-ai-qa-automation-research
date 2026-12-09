@@ -129,6 +129,35 @@
 
     <profiles>
         <profile>
+            <id>pilot-candidates</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <version>3.5.3</version>
+                        <configuration>
+                            <useModulePath>false</useModulePath>
+                            <includes>
+                                <include>**/*PilotCandidatesIT.java</include>
+                            </includes>
+                            <systemPropertyVariables>
+                                <cucumber.publish.quiet>true</cucumber.publish.quiet>
+                            </systemPropertyVariables>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <goals>
+                                    <goal>integration-test</goal>
+                                    <goal>verify</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
             <id>ui-smoke</id>
             <build>
                 <plugins>

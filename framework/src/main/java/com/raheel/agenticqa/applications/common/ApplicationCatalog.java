@@ -2,6 +2,7 @@ package com.raheel.agenticqa.applications.common;
 
 import com.raheel.agenticqa.applications.juiceshop.workflows.JuiceShopAdapter;
 import com.raheel.agenticqa.applications.orangehrm.workflows.OrangeHrmAdapter;
+import com.raheel.agenticqa.applications.petclinic.workflows.PetClinicAdapter;
 import com.raheel.agenticqa.core.model.ApplicationUnderTest;
 
 import java.util.EnumMap;
@@ -15,6 +16,7 @@ public final class ApplicationCatalog {
         EnumMap<ApplicationUnderTest, ApplicationAdapter> values = new EnumMap<>(ApplicationUnderTest.class);
         register(values, new OrangeHrmAdapter());
         register(values, new JuiceShopAdapter());
+        register(values, new PetClinicAdapter());
         adapters = Map.copyOf(values);
     }
 

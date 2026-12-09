@@ -24,7 +24,9 @@ class DevelopmentCaseCoverageTest {
                 .map(scenario -> scenario.application() + "/" + scenario.failureCategory())
                 .collect(Collectors.toSet());
 
-        for (ApplicationUnderTest application : ApplicationUnderTest.values()) {
+        // Guard covers the three applications onboarded for research.
+        for (ApplicationUnderTest application : EnumSet.of(ApplicationUnderTest.ORANGE_HRM,
+                ApplicationUnderTest.JUICE_SHOP, ApplicationUnderTest.SPRING_PET_CLINIC)) {
             for (FailureCategory category : EnumSet.of(FailureCategory.LOCATOR_DRIFT,
                     FailureCategory.TIMING, FailureCategory.ENVIRONMENT_FAILURE,
                     FailureCategory.GENUINE_REGRESSION)) {
@@ -41,6 +43,6 @@ class DevelopmentCaseCoverageTest {
         var result = new com.raheel.agenticqa.faults.FaultVariantCatalogValidator().validate(variants);
 
         assertThat(result.valid()).isTrue();
-        assertThat(variants).hasSize(10).allMatch(variant -> variant.groundTruthHidden());
+        assertThat(variants).hasSize(15).allMatch(variant -> variant.groundTruthHidden());
     }
 }

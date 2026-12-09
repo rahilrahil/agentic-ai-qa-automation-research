@@ -32,7 +32,8 @@ class EvidencePackageFactoryTest {
         var root = Files.createTempDirectory("controlled-flow-evidence");
         var recorder = new ScenarioEvidenceRecorder(root, "scenario");
         recorder.record("DOM_SNAPSHOT", "Failure-time DOM captured", Map.of(
-                "path", "dom.html", "phase", "CONTROLLED_FLOW_FAILURE"));
+                "path", "artifacts/results/PetClinic_owner-search_locator_drift_candidate/dom.html",
+                "phase", "CONTROLLED_FLOW_FAILURE"));
         recorder.record("CONTROLLED_FLOW_FAILURE", "Authenticated application flow failed", Map.of(
                 "cucumberStep", "the authenticated Apple-search flow is executed",
                 "exception", "TimeoutException", "phase", "CONTROLLED_FLOW_FAILURE"));
@@ -44,6 +45,8 @@ class EvidencePackageFactoryTest {
         assertThat(result.failedStep()).isEqualTo("the authenticated Apple-search flow is executed");
         assertThat(result.errorMessage()).contains("Authenticated application flow failed");
         assertThat(result.stackTrace()).isEqualTo("TimeoutException");
-        assertThat(result.domOrAccessibility()).contains("dom.html");
+        String agentVisibleDomReference = result.domOrAccessibility().orElseThrow();
+        assertThat(agentVisibleDomReference).isEqualTo("dom.html");
+        assertThat(agentVisibleDomReference).doesNotContain("locator_drift");
     }
 }

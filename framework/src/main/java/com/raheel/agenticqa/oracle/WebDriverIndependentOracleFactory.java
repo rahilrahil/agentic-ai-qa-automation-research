@@ -10,10 +10,13 @@ import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.net.HttpURLConnection;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 /** Builds fixed, application-specific postcondition checks outside the agent evidence boundary. */
 public final class WebDriverIndependentOracleFactory {
@@ -36,6 +39,15 @@ public final class WebDriverIndependentOracleFactory {
         checks.put("PILOT-ORANGEHRM-BASELINE-DASHBOARD-001", () -> orangeDashboard(driver));
         checks.put("PILOT-ORANGEHRM-ENVIRONMENT-SERVICE-001",
                 () -> serviceHealth(config.applications().orangeHrm().healthUrl()));
+        // PetClinic: use owner-link anchors rather than the table.table/tbody locators
+        // used in the page objects, so the oracle remains independent of those selectors.
+        checks.put("PILOT-PETCLINIC-LOCATOR-OWNER-SEARCH-001", () -> petClinicOwnerSearchEndpoint(driver));
+        checks.put("PILOT-PETCLINIC-TIMING-OWNER-SEARCH-001",
+                () -> petClinicOwnerListVisible(driver, config.runtime().readinessTimeoutSeconds()));
+        checks.put("PILOT-PETCLINIC-REGRESSION-OWNER-SEARCH-001",
+                () -> petClinicOwnerListVisible(driver, timeout));
+        checks.put("PILOT-PETCLINIC-REGRESSION-OWNER-SEARCH-002",
+                () -> petClinicNamedOwnerVisible(driver, timeout, "Davis"));
         return new IndependentOracleRegistry(checks);
     }
 
@@ -133,6 +145,73 @@ public final class WebDriverIndependentOracleFactory {
                     "Independent dashboard regression check failed: " + exception.getClass().getSimpleName());
         }
     }
+
+    private static OracleResult petClinicOwnerSearchEndpoint(WebDriver driver) {
+        try {
+            URI current = URI.create(driver.getCurrentUrl());
+            URI endpoint = URI.create(current.getScheme() + "://" + current.getRawAuthority() + "/owners?lastName=");
+            HttpURLConnection connection = (HttpURLConnection) endpoint.toURL().openConnection();
+            connection.setConnectTimeout(3000);
+            connection.setReadTimeout(3000);
+            int status = connection.getResponseCode();
+            String html = new String(connection.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            long ownerDetailLinks = Pattern.compile("href=[\\\"'](?:https?://[^/]+)?/owners/\\d+[\\\"']",
+                    Pattern.CASE_INSENSITIVE).matcher(html).results().count();
+            return new OracleResult(status >= 200 && status < 400 && ownerDetailLinks > 0
+                    ? OracleOutcome.PASS : OracleOutcome.FAIL,
+                    "Independent PetClinic owner-search HTTP check: status=" + status
+                            + ", ownerDetailLinks=" + ownerDetailLinks);
+        } catch (RuntimeException exception) {
+            return new OracleResult(OracleOutcome.UNKNOWN, "PetClinic owner-search HTTP oracle unavailable: "
+                    + exception.getClass().getSimpleName());
+        } catch (java.io.IOException exception) {
+            return new OracleResult(OracleOutcome.UNKNOWN, "PetClinic owner-search HTTP oracle unavailable: "
+                    + exception.getClass().getSimpleName());
+        }
+    }
+
+    private static OracleResult petClinicOwnerListVisible(WebDriver driver, int timeout) {
+        try {
+            int links = new WebDriverWait(driver, Duration.ofSeconds(timeout)).until(browser -> {
+                int count = petClinicOwnerDetailLinks(browser).size();
+                return count > 0 ? count : null;
+            });
+            return new OracleResult(OracleOutcome.PASS,
+                    "Independent PetClinic owner-list check: ownerDetailLinks=" + links);
+        } catch (TimeoutException noOwners) {
+            return new OracleResult(OracleOutcome.FAIL, "Independent PetClinic owner-list check: no owner results");
+        } catch (RuntimeException exception) {
+            return new OracleResult(OracleOutcome.UNKNOWN,
+                    "PetClinic owner-list oracle unavailable: " + exception.getClass().getSimpleName());
+        }
+    }
+
+    private static OracleResult petClinicNamedOwnerVisible(WebDriver driver, int timeout, String lastName) {
+        try {
+            boolean found = new WebDriverWait(driver, Duration.ofSeconds(timeout)).until(browser ->
+                    petClinicOwnerDetailLinks(browser).stream().anyMatch(link ->
+                            link.getText().toLowerCase(java.util.Locale.ROOT)
+                                    .contains(lastName.toLowerCase(java.util.Locale.ROOT))));
+            return new OracleResult(found ? OracleOutcome.PASS : OracleOutcome.FAIL,
+                    "Independent PetClinic named-owner check: requested owner link visible=" + found);
+        } catch (TimeoutException missingOwner) {
+            return new OracleResult(OracleOutcome.FAIL,
+                    "Independent PetClinic named-owner check: requested owner link not present");
+        } catch (RuntimeException exception) {
+            return new OracleResult(OracleOutcome.UNKNOWN,
+                    "PetClinic named-owner oracle unavailable: " + exception.getClass().getSimpleName());
+        }
+    }
+
+    private static List<org.openqa.selenium.WebElement> petClinicOwnerDetailLinks(WebDriver driver) {
+        return driver.findElements(By.cssSelector("a[href*='/owners/']")).stream()
+                .filter(link -> {
+                    String href = link.getAttribute("href");
+                    if (href == null) return false;
+                    String path = URI.create(href).getPath();
+                    return path != null && path.matches(".*/owners/\\d+/?");
+                }).toList();
+        }
 
     private static OracleResult serviceHealth(String url) {
         try {

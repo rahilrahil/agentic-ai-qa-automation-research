@@ -42,6 +42,11 @@ public final class ConfigLoader {
             "applications.juiceShop.healthPath",
             "applications.juiceShop.username",
             "applications.juiceShop.password",
+            "applications.springPetClinic.displayName",
+            "applications.springPetClinic.baseUrl",
+            "applications.springPetClinic.healthPath",
+            "applications.springPetClinic.username",
+            "applications.springPetClinic.password",
             "testData.usersWorkbook",
             "testData.juiceShop.cardHolder",
             "testData.juiceShop.cardNumber",
@@ -131,7 +136,8 @@ public final class ConfigLoader {
 
         FrameworkConfig.ApplicationsConfig applications = new FrameworkConfig.ApplicationsConfig(
                 application(source, "applications.orangeHrm"),
-                application(source, "applications.juiceShop"));
+                application(source, "applications.juiceShop"),
+                application(source, "applications.springPetClinic"));
 
         FrameworkConfig.JuiceShopCheckoutConfig checkout = new FrameworkConfig.JuiceShopCheckoutConfig(
                 require(source, "testData.juiceShop.cardHolder"),
@@ -159,12 +165,15 @@ public final class ConfigLoader {
                 source.applications().orangeHrm(), "ORANGEHRM_BASE_URL");
         FrameworkConfig.ApplicationConfig juice = overrideUrl(
                 source.applications().juiceShop(), "JUICESHOP_BASE_URL");
+        FrameworkConfig.ApplicationConfig petClinic = overrideUrl(
+                source.applications().springPetClinic(), "PETCLINIC_BASE_URL");
         orange = overrideCredentials(orange, "ORANGEHRM_USERNAME", "ORANGEHRM_PASSWORD");
         juice = overrideCredentials(juice, "JUICESHOP_USERNAME", "JUICESHOP_PASSWORD");
+        petClinic = overrideCredentials(petClinic, "PETCLINIC_USERNAME", "PETCLINIC_PASSWORD");
         return new FrameworkConfig(
                 source.runtime(),
                 source.execution(),
-                new FrameworkConfig.ApplicationsConfig(orange, juice),
+                new FrameworkConfig.ApplicationsConfig(orange, juice, petClinic),
                 source.scenarioRegister(), source.testData());
     }
 

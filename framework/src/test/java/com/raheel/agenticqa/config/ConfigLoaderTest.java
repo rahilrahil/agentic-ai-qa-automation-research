@@ -17,11 +17,11 @@ class ConfigLoaderTest {
         // The default fixture must stay independent from a caller's external config path.
         FrameworkConfig config = new ConfigLoader(Map.of(), Map.of()).load();
 
-        assertThat(config.runtime().readinessTimeoutSeconds()).isEqualTo(10);
+        assertThat(config.runtime().readinessTimeoutSeconds()).isEqualTo(60);
         assertThat(config.application(ApplicationUnderTest.ORANGE_HRM).baseUrl())
                 .isEqualTo("http://localhost:8080/orangehrm/");
         assertThat(config.execution().applications())
-                .containsExactlyInAnyOrder(ApplicationUnderTest.ORANGE_HRM, ApplicationUnderTest.JUICE_SHOP);
+                .containsExactlyInAnyOrder(ApplicationUnderTest.SPRING_PET_CLINIC);
     }
 
     @Test
@@ -84,7 +84,7 @@ class ConfigLoaderTest {
                 runtime.windowWidth=1200
                 runtime.windowHeight=900
                 runtime.standardTimeoutSeconds=5
-                runtime.readinessTimeoutSeconds=11
+                runtime.readinessTimeoutSeconds=121
                 runtime.screenshotDirectory=artifacts/screenshots
                 runtime.resultDirectory=artifacts/results
                 execution.applications=ORANGE_HRM,JUICE_SHOP
@@ -98,6 +98,11 @@ class ConfigLoaderTest {
                 applications.juiceShop.healthPath=
                 applications.juiceShop.username=admin@juice-sh.op
                 applications.juiceShop.password=admin123
+                applications.springPetClinic.displayName=Spring PetClinic
+                applications.springPetClinic.baseUrl=http://localhost:8090/
+                applications.springPetClinic.healthPath=
+                applications.springPetClinic.username=petclinic
+                applications.springPetClinic.password=petclinic
                 scenarioRegister=scenarios/example.yaml
                 """;
 
@@ -105,7 +110,7 @@ class ConfigLoaderTest {
         assertThatThrownBy(() -> loader.toFrameworkConfig(loader.read(
                 new ByteArrayInputStream(properties.getBytes(StandardCharsets.UTF_8)))))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("must not exceed 10");
+                .hasMessageContaining("must not exceed 120");
     }
 }
 

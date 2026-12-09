@@ -7,9 +7,18 @@ import com.raheel.agenticqa.core.model.FailureCategory;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Deterministic 2-app x 4-category x 10-slot planning matrix; slot content is filled later. */
+/**
+ * Deterministic 2-app x 4-category x 10-slot planning matrix; slot content is filled later.
+ * Only applications listed in RESEARCH_APPLICATIONS receive matrix slots; additional applications
+ * registered in ApplicationUnderTest for framework use do not automatically enter the matrix.
+ */
 public final class ScenarioMatrix {
     public static final int SLOTS_PER_CATEGORY_AND_APPLICATION = 10;
+
+    /** Applications that have been formally onboarded for research scenario design. */
+    public static final java.util.Set<ApplicationUnderTest> RESEARCH_APPLICATIONS =
+            java.util.Collections.unmodifiableSet(java.util.EnumSet.of(
+                    ApplicationUnderTest.ORANGE_HRM, ApplicationUnderTest.JUICE_SHOP));
 
     private ScenarioMatrix() {
     }
@@ -21,7 +30,7 @@ public final class ScenarioMatrix {
             case PILOT -> "PILOT";
             case HELD_OUT -> "HOLD";
         };
-        for (ApplicationUnderTest application : ApplicationUnderTest.values()) {
+        for (ApplicationUnderTest application : RESEARCH_APPLICATIONS) {
             for (FailureCategory category : FailureCategory.values()) {
                 if (category == FailureCategory.MIXED_OR_UNCLEAR) {
                     continue;

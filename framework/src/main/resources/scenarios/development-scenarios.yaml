@@ -130,3 +130,68 @@ scenarios:
     evidenceAvailability: {failedStep: true, stackTrace: true, dom: true, accessibility: true, screenshot: true, environmentStatus: true, recentRunHistory: true}
     recoveryEligible: false
     implementationStatus: DRAFT
+  - id: DEV-PETCLINIC-LOCATOR-DRIFT-001
+    application: SPRING_PET_CLINIC
+    datasetGroup: DEVELOPMENT
+    failureCategory: LOCATOR_DRIFT
+    title: PetClinic owner-search locator drift development case
+    preconditions: [PetClinic baseline owner-search flow is available]
+    intendedAction: {container: Owner search, target: search control, action: Search all owners and observe results}
+    expectedResult: Search behaviour remains available while the selected UI locator changes
+    oracleMethod: Independent owner-search outcome check against clean baseline
+    resetInstructions: [Reverse source patch, restore baseline, restart service, run baseline smoke]
+    evidenceAvailability: {failedStep: true, stackTrace: true, dom: true, accessibility: true, screenshot: true, environmentStatus: true, recentRunHistory: true}
+    recoveryEligible: true
+    implementationStatus: DRAFT
+  - id: DEV-PETCLINIC-TIMING-001
+    application: SPRING_PET_CLINIC
+    datasetGroup: DEVELOPMENT
+    failureCategory: TIMING
+    title: PetClinic owner-search readiness delay development case
+    preconditions: [PetClinic baseline owner-search flow is available]
+    intendedAction: {container: Owner search, target: owner results, action: Search all owners and observe results}
+    expectedResult: Owner data remains unchanged while configured readiness delay is observed
+    oracleMethod: Independent readiness and owner-search outcome check against clean baseline
+    resetInstructions: [Reverse timing patch, remove delay setting, restart service, run baseline smoke]
+    evidenceAvailability: {failedStep: true, stackTrace: true, dom: true, accessibility: true, screenshot: true, environmentStatus: true, recentRunHistory: true}
+    recoveryEligible: true
+    implementationStatus: DRAFT
+  - id: DEV-PETCLINIC-ENVIRONMENT-FAILURE-001
+    application: SPRING_PET_CLINIC
+    datasetGroup: DEVELOPMENT
+    failureCategory: ENVIRONMENT_FAILURE
+    title: PetClinic service-unavailable development case
+    preconditions: [PetClinic baseline service and health URL are available]
+    intendedAction: {container: PetClinic service, target: health URL, action: Run basic flow}
+    expectedResult: Service is unavailable during the controlled window
+    oracleMethod: Independent service-health check and clean-baseline smoke check
+    resetInstructions: [Restart service, verify health URL, start fresh browser, run baseline smoke]
+    evidenceAvailability: {failedStep: true, stackTrace: true, dom: true, accessibility: true, screenshot: true, environmentStatus: true, recentRunHistory: true}
+    recoveryEligible: false
+    implementationStatus: DRAFT
+  - id: DEV-PETCLINIC-GENUINE-REGRESSION-FRANKLIN-001
+    application: SPRING_PET_CLINIC
+    datasetGroup: DEVELOPMENT
+    failureCategory: GENUINE_REGRESSION
+    title: PetClinic Franklin-search empty-result development case
+    preconditions: [PetClinic baseline Franklin search returns the expected owner]
+    intendedAction: {container: Owner search, target: Franklin result, action: Search for Franklin and observe results}
+    expectedResult: Search works but expected Franklin owner result is intentionally empty
+    oracleMethod: Independent Franklin-search result comparison with clean baseline
+    resetInstructions: [Reverse source patch, restart service, run baseline smoke]
+    evidenceAvailability: {failedStep: true, stackTrace: true, dom: true, accessibility: true, screenshot: true, environmentStatus: true, recentRunHistory: true}
+    recoveryEligible: false
+    implementationStatus: DRAFT
+  - id: DEV-PETCLINIC-GENUINE-REGRESSION-DAVIS-001
+    application: SPRING_PET_CLINIC
+    datasetGroup: DEVELOPMENT
+    failureCategory: GENUINE_REGRESSION
+    title: PetClinic Davis-search incorrect-result development case
+    preconditions: [PetClinic baseline Davis search returns the expected owners]
+    intendedAction: {container: Owner search, target: Davis result, action: Search for Davis and observe results}
+    expectedResult: Search works but expected Davis result is intentionally incorrect
+    oracleMethod: Independent Davis-search result comparison with clean baseline
+    resetInstructions: [Reverse source patch, restart service, run baseline smoke]
+    evidenceAvailability: {failedStep: true, stackTrace: true, dom: true, accessibility: true, screenshot: true, environmentStatus: true, recentRunHistory: true}
+    recoveryEligible: false
+    implementationStatus: DRAFT

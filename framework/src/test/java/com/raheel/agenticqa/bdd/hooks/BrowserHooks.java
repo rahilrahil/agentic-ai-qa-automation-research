@@ -93,7 +93,7 @@ public final class BrowserHooks {
             // state; it is never reconstructed later from hidden fault metadata.
             if (evidence != null) {
                 try {
-                    var domPath = browserEvidence.captureDom(drivers.current(), evidence.resultFile().getParent());
+                    var domPath = browserEvidence.captureDom(drivers.current(), evidence.resultFile().getParent(), "dom-final.html");
                     evidence.record("DOM_SNAPSHOT", scenario.isFailed() ? "Failure-time DOM captured" : "Final DOM captured", java.util.Map.of(
                             "path", domPath.toString(),
                             "url", browserEvidence.currentUrl(drivers.current()),

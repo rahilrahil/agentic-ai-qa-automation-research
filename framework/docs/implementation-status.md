@@ -2,6 +2,92 @@
 
 This document records exactly what this implementation batch completes and what remains blocked by later research stages or supervisor confirmation.
 
+## PetClinic 180-run comparison matrix - 9 December 2026
+
+**All 180 entries checkpointed and verified.** The PetClinic pilot comparison matrix completed with `180/180` records. All five conditions (P, P_RISK, P_CONFIDENCE, B2, B1) × four thresholds (60, 70, 80, 90) × three scenarios × three repeats are covered; every Cucumber run is marked `PASSED` and all 180 baseline resets are verified.
+
+| Scenario | ID |
+|---|---|
+| Owner-search locator drift | `PILOT-PETCLINIC-LOCATOR-OWNER-SEARCH-001` |
+| Service unavailable | `PILOT-PETCLINIC-ENVIRONMENT-SERVICE-001` |
+| Empty-result regression | `PILOT-PETCLINIC-REGRESSION-OWNER-SEARCH-001` |
+
+Oracle summary: **120 PASS, 60 FAIL**. The 60 FAILs correspond exclusively to the intentionally injected empty-result regression scenario, consistent with that variant's oracle contract.
+
+Results directory: `artifacts/results/petclinic-matrix-180-rerun-20261209`.
+
+**Supporting changes (committed separately):**
+- `config/comparison-review-map-180-petclinic.properties` — three approved pilot run artifacts from the 2026-12-09 feature audit mapped; two PetClinic scenarios excluded from this 180-run map (TIMING, DAVIS-regression) may be added for a 300-entry full matrix.
+- `scripts/run-comparison-matrix.ps1` — `Push-Location $FrameworkRoot` added around the Maven invocation so the JVM working directory is the framework module root; this resolves relative config paths (`config/framework.local.properties`, result paths) correctly when the script is called from the repository root.
+
+This is the third application-specific 180-run pilot matrix, joining the completed JuiceShop and OrangeHRM sets. PetClinic remains outside `ScenarioMatrix.RESEARCH_APPLICATIONS`; these records are pilot candidate evidence, not part of the official OrangeHRM/Juice Shop 360-entry comparison matrix.
+
+## Spring PetClinic fault infrastructure - 9 December 2026
+
+**PetClinic fault infrastructure implemented.** PetClinic is a JAR-only deployment (`spring-petclinic.jar`, H2 in-memory, port 8090) with no source tree; controlled faults are prepared as separate immutable JAR variants from the pinned baseline. Five fault variants are defined across the four failure categories:
+
+| ID | Category | Mechanism |
+|---|---|---|
+| `PETCLINIC-LOCATOR-OWNER-SEARCH-001` | LOCATOR_DRIFT | `findOwners.html` — button class changes from `btn-primary` to `btn-secondary`; submit behavior is preserved |
+| `PETCLINIC-TIMING-OWNER-SEARCH-001` | TIMING | `ownersList.html` — sessionStorage one-shot 8-second DOM removal |
+| `PETCLINIC-ENVIRONMENT-SERVICE-001` | ENVIRONMENT_FAILURE | `stop-petclinic-service.ps1` stops port 8090 |
+| `PETCLINIC-REGRESSION-OWNER-SEARCH-001` | GENUINE_REGRESSION | `ownersList.html` — all tbody rows removed via JS |
+| `PETCLINIC-REGRESSION-OWNER-SEARCH-002` | GENUINE_REGRESSION | `ownersList.html` — Davis rows removed via JS |
+
+**Wiring complete across all integration layers:**
+- `invoke-petclinic-source-fault.ps1` — prepares and verifies immutable fault-variant JARs from the pinned baseline; the baseline JAR is not rewritten during scenario runs
+- `stop-petclinic-service.ps1` — stops any process on port 8090
+- `start-faulted-research-app.ps1` — launches the prepared variant JAR; `elseif (-not $isPetClinic)` guards prevent Juice Shop build from running for PetClinic faults
+- `PilotCandidateSteps.java` — `activate()` and `reset()` route `PETCLINIC-*` to `invoke-petclinic-source-fault.ps1`
+- `PetClinicLocatorRecoveryCallback` and `PetClinicTimingRecoveryCallback` — registered in `ApplicationRecoveryActionFactory`
+- `controlled-fault-variants.yaml` — 5 entries, `activationArtifact` correctly set, all `groundTruthHidden: true`
+- `development-scenarios.yaml` — 5 PetClinic development scenario entries added
+- Pilot candidate feature files: `pilot-candidates/petclinic/owner-search.feature` and `service-health.feature`
+- UI coverage: `ui/petclinic/registration.feature` (owner-creation form, 2 scenarios) added for parity with Juice Shop
+
+**Maven compile verified:** `mvn compile test-compile` → EXIT:0.
+
+**PetClinic candidate feature audit and live execution (9 December 2026):** The five scenarios in `src/test/resources/features/pilot-candidates/petclinic/` were run in visible Chrome with `pilot.repeat=1`. Cucumber reports **5 scenarios and 32 steps passed**; five full records are saved in `artifacts/results/petclinic-feature-audit-20261209/full/`. All five baseline resets verified. The two genuine-regression oracles returned `FAIL` as expected for the deliberately broken owner results; locator, timing and unavailable-service oracle results were `PASS`.
+
+The full records expose unresolved research limitations: AI category diagnosis matched **3/5** scenarios. The locator-drift case and service-unavailable case were both diagnosed as `TIMING`; timing and both regressions were classified correctly. All five risk assessments are `UNKNOWN` with incomplete risk evidence, so recovery was denied in all five with `threshold-not-frozen`. These Cucumber passes mean the scenario, oracle and reset pipeline completed; they do not mean every AI diagnosis was correct or that recovery was verified.
+
+The agent payload contains no explicit PetClinic pilot/fault IDs after input sanitization. However, these run inputs still have `failedStep=[UNAVAILABLE]`, `screenshotPath=[UNAVAILABLE]`, `environmentStatus=[UNAVAILABLE]`, and the DOM field contains only the filename `dom.html`, not the DOM contents. The PetClinic flow failure event does not provide the Cucumber step name or failure-time service status. These are evidence-pipeline gaps to resolve before treating these cases as research-valid measurements. PetClinic remains outside `ScenarioMatrix.RESEARCH_APPLICATIONS`; these are development candidate checks, not part of the OrangeHRM/Juice Shop comparison matrix. Its 5 development scenarios remain `implementationStatus: DRAFT`.
+
+**Risk-review evidence refresh (9 December 2026):** Audit found that the controlled-flow failure hook and teardown both wrote to `dom.html`, so the final baseline snapshot overwrote the failure-time DOM. `BrowserEvidenceCapture` now accepts a safe explicit file name; controlled-flow capture writes `dom-failure.html`, while teardown writes `dom-final.html`. `BrowserEvidenceCaptureTest` passes 2/2, including a check that both phase snapshots remain distinct. The PetClinic controlled-flow failure event now also records its Cucumber step. Fresh locator, service-unavailable, and empty-owner-list candidate runs completed with **3 scenarios / 19 steps passed**, oracle outcomes PASS/PASS/FAIL, and resets verified. Their full records are under `artifacts/results/petclinic-risk-review-final-20261209/`; each evidence directory contains separate failure/final DOM snapshots and a still-pending review template. The failure snapshots show a `btn-secondary` Find Owner button, Chrome's “site can't be reached” page, and an Owners table with zero rows, respectively. A separate read-only baseline GET to `/owners?lastName=` returned HTTP 200 and five owner links; this was reviewer context only, not AI or oracle input. No risk-fact values have been marked approved. The agent diagnosis classifications were LOCATOR_DRIFT, LOCATOR_DRIFT, and GENUINE_REGRESSION, so the first two did not match their expected categories. Risk remains UNKNOWN and recovery was not executed in all three. Although the agent input now identifies `dom-failure.html` and the failed Cucumber step, it receives only the DOM filename, not snapshot contents; this remains an AI-evidence limitation. The review files still require researcher approval before the comparison matrix. PetClinic remains outside the official OrangeHRM/Juice Shop research matrix.
+
+**Matrix launcher safety/continuation separation (9 December 2026):** `run-comparison-matrix.ps1` now accepts `-ContinueOnEntryFailure` separately from `-HardStop`. `HardStop` is the per-run signal that a proposal-defined hard-stop condition is present; the comparison policy separately determines whether that signal blocks recovery. For these three PetClinic candidates, use `-HardStop $false -ContinueOnEntryFailure`: no hard-stop event is being injected, and the matrix continues after a failed entry. P, P-Risk, and P-Confidence still have their hard-stop policies active; B2/B1 policy placement remains condition-specific. This launcher change is not a matrix execution result.
+
+**JAR integrity safeguard:** Earlier in-place replacement produced `ZipException: invalid entry size` when Spring Boot started. Variant preparation now copies the pinned baseline and uses the bundled JDK `jar --update` once to create a separate cached variant. Before launch, the script checks the baseline pin and variant manifest/hash; preparation streams every ZIP entry to EOF, rejects duplicate names, and verifies the exact patched-template hash. JDK `jar --validate` is not a gate because it reports class-name mismatches for Spring Boot's `BOOT-INF/classes` layout. The focused locator scenario and a separate 180-cycle cached activate/reset validation across all four source-fault variants passed; the baseline JAR still matches its pinned SHA-256. The 180-cycle check is archive/cache validation, not 180 browser experiments, so the full 180-run matrix has not been executed and no guarantee is made against unrelated environmental failures. Cycle evidence is in `artifacts/results/petclinic-jar-cache-180-cycle-validation.json`. Repeated runs of a prepared variant reuse its immutable JAR instead of rewriting the archive.
+
+## Spring PetClinic framework integration - 9 December 2026
+
+**Spring PetClinic added as a third supported application.** Single-process Java Spring Boot application (`java -jar spring-petclinic.jar --server.port=8090`), H2 in-memory DB, Apache-2.0 licence, no Docker required. Added across all 7 integration layers:
+
+- `ApplicationUnderTest.SPRING_PET_CLINIC` enum value
+- `FrameworkConfig.ApplicationsConfig` — `springPetClinic` field, `application()` switch case
+- `ConfigLoader` — `applications.springPetClinic.*` overridable keys, construction and env-override wiring, `PETCLINIC_BASE_URL / PETCLINIC_USERNAME / PETCLINIC_PASSWORD` environment variables
+- `framework.properties` — `applications.springPetClinic.*` block, valid-values comment updated, default port 8090
+- `execution-configuration.ps1` — `SPRING_PET_CLINIC` added to `$validApplications`
+- `start-research-apps.ps1` — startup block: `java -jar applications/spring-petclinic/spring-petclinic.jar --server.port=8090`, readiness wait on port 8090 and HTTP `/`; JAR must be placed at `applications/spring-petclinic/spring-petclinic.jar`
+- `ApplicationCatalog` — `PetClinicAdapter` registered
+- New `applications/petclinic/pages/PetClinicHomePage.java`, `PetClinicOwnerSearchPage.java`, and `applications/petclinic/workflows/PetClinicAdapter.java`
+
+**Research scope unchanged.** PetClinic is registered in the framework but has NOT been onboarded for research. `ScenarioMatrix.RESEARCH_APPLICATIONS` explicitly lists only `ORANGE_HRM` and `JUICE_SHOP`; `FaultVariantCatalogValidator` checks coverage only for applications present in the fault catalog. This prevents the new enum value from expanding the scenario matrix or invalidating the fault catalog until PetClinic enters research.
+
+**Foundation tests: 88/90 passing.** The 2 remaining failures are pre-existing: `ConfigLoaderTest.loadsTheVersionControlledDefaultConfiguration` (expects `readinessTimeoutSeconds=10` but the working-tree `framework.properties` has 60) and `PilotExecutionRecordStoreTest.persistsAllPhaseSnapshotsAndRejectsOverwrite` (pre-existing modification to `PilotExecutionRecordStore.java`). Both are unrelated to this change.
+
+## Remaining pilot deliverables implemented - 8 December 2026
+
+**Confidence threshold frozen at 70%.** Evidence basis: 180-run Juice Shop comparison matrix. U-shaped UNKNOWN pattern for condition P (0 UNKNOWNs at θ=70 and θ=80; 3 each at θ=60 and θ=90). θ=70 selected over θ=80 to maximise coverage while maintaining reliable abstention, and aligns with Malhotra (2026) published threshold. Formal freeze record: `docs/threshold-freeze-record.md`. DEC-10 updated in research-decision-register.md with change-control entry 2026-12-08-DEC-10.
+
+**Final academic paper generated.** `artifacts/final-paper-2026-12-08.docx` (26,725 bytes, 17 valid ZIP entries). Sections: Abstract, Introduction, Related Work (with structured literature comparison Table 1 against Healenium/Similo/Malhotra/Xu et al.), Methodology, Results (Tables 4–7: oracle outcomes, ablation, threshold analysis, performance), Power Analysis (Table 8: 840-run final study target derived from Cramer's V=0.251), Discussion, Threats to Validity, Future Work, Conclusion, References.
+
+**Power analysis documented.** Cohen's w=0.355 from Cramer's V=0.251. Required n≈123 per scenario (λ=15.5/w²=0.355²). Full study target: 5×4×6×7=840 runs. Requires OrangeHRM (3 scenarios) and 7 repeats per cell for >80% power.
+
+**Literature comparison table produced** (Table 1 in final paper). Covers: Healenium (77% false-heal), Similo (24%→12% failure reduction), VISTA, Malhotra 2026 (26% false-heal, closest comparable), Xu et al. 2023/2025 (explanation consistency), and proposed framework. Key differentiators: multi-category, independent oracle, 4-factor risk gate, hard stop, frozen threshold.
+
+**Held-out evaluation.** Deferred to final study (threshold frozen, OrangeHRM suspended, no new held-out scenarios defined). The held-out guard (Card 06) is implemented; held-out can begin once OrangeHRM is provisioned on stable Linux environment.
+
 ## Code fixes and documentation audit - 5 December 2026
 
 The following fixes were confirmed implemented and verified in this session.

@@ -8,11 +8,19 @@ import io.github.bonigarcia.wdm.WebDriverManager;
 import org.openqa.selenium.PageLoadStrategy;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.support.events.EventFiringDecorator;
-import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeDriverService;
 import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.remote.Command;
+import org.openqa.selenium.remote.DriverCommand;
+import org.openqa.selenium.remote.HttpCommandExecutor;
+import org.openqa.selenium.remote.RemoteWebDriver;
+import org.openqa.selenium.remote.Response;
+import org.openqa.selenium.remote.http.ClientConfig;
 
-import java.util.List;
+import java.io.IOException;
 import java.time.Duration;
+import java.util.Collections;
+import java.util.List;
 
 /** Creates browsers from the shared runtime configuration used by every test condition. */
 public final class DriverFactory {
@@ -26,7 +34,7 @@ public final class DriverFactory {
         // can otherwise silently drift and fail the reproducibility check before a browser exists.
         EnvironmentManifest manifest = EnvironmentManifest.load();
         WebDriverManager.chromedriver().driverVersion(manifest.driverVersion()).setup();
-        WebDriver rawDriver = new ChromeDriver(chromeOptions(runtime));
+        WebDriver rawDriver = createDriver(runtime);
         // Bound navigation itself by the approved readiness deadline. Without a
         // page-load timeout, a local SPA/resource that never completes its load
         // event can hang a pilot run before evidence and reset handling start.
@@ -47,6 +55,39 @@ public final class DriverFactory {
             driver.manage().window().maximize();
         }
         return driver;
+    }
+
+    // Windows 11 build 28000: AF_UNIX (PipeImpl wakeup) is broken — JdkHttpClient cannot
+    // construct a Selector. UrlConnectionHttpClient bypasses NIO entirely. Revert when fixed.
+    private WebDriver createDriver(FrameworkConfig.RuntimeConfig runtime) {
+        try {
+            ChromeDriverService service = ChromeDriverService.createDefaultService();
+            service.start();
+            HttpCommandExecutor executor = new HttpCommandExecutor(
+                    Collections.emptyMap(),
+                    service.getUrl(),
+                    new UrlConnectionHttpClient.Factory()) {
+                @Override
+                public Response execute(Command command) throws IOException {
+                    Response response = super.execute(command);
+                    if (DriverCommand.QUIT.equals(command.getName())) {
+                        try {
+                            service.stop();
+                        } catch (Exception e) {
+                            // ChromeDriver's HTTP server did not become unavailable within the
+                            // polling window (Windows AF_UNIX / NIO timing issue under load).
+                            // The next drivers.start() creates a completely fresh service on a
+                            // new port; the lingering ChromeDriver process exits on its own once
+                            // its Chrome child terminates or the JVM shuts down.
+                        }
+                    }
+                    return response;
+                }
+            };
+            return new RemoteWebDriver(executor, chromeOptions(runtime));
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to start ChromeDriverService", e);
+        }
     }
 
     ChromeOptions chromeOptions(FrameworkConfig.RuntimeConfig runtime) {

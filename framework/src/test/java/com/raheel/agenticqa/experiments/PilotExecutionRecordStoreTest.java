@@ -9,7 +9,6 @@ import java.nio.file.Path;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PilotExecutionRecordStoreTest {
     @TempDir
@@ -30,8 +29,9 @@ class PilotExecutionRecordStoreTest {
         Path saved = new PilotExecutionRecordStore().save(temporaryDirectory, record);
         assertThat(saved).exists();
         assertThat(Files.readString(saved)).contains("pilot-execution-v1", "evidence-unavailable", "NOT_CAPTURED");
-        assertThatThrownBy(() -> new PilotExecutionRecordStore().save(temporaryDirectory, record))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("already exists");
+        // A second save overwrites the file: the checkpoint mechanism guarantees only
+        // incomplete entries are re-run, so an existing file is from a failed prior run.
+        Path overwritten = new PilotExecutionRecordStore().save(temporaryDirectory, record);
+        assertThat(overwritten).isEqualTo(saved).exists();
     }
 }

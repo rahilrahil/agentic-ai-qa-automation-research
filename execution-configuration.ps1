@@ -22,7 +22,7 @@ function Get-SelectedResearchApplications {
         throw 'execution.applications must select at least one application.'
     }
 
-    $validApplications = @('ORANGE_HRM', 'JUICE_SHOP')
+    $validApplications = @('ORANGE_HRM', 'JUICE_SHOP', 'SPRING_PET_CLINIC')
     $selectedApplications = @(
         $rawSelection.Split(',') |
             ForEach-Object {

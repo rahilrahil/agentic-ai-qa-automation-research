@@ -12,11 +12,19 @@ import java.util.Objects;
 /** Captures the permitted page snapshot without changing browser state. */
 public final class BrowserEvidenceCapture {
     public Path captureDom(WebDriver driver, Path directory) {
+        return captureDom(driver, directory, "dom.html");
+    }
+
+    public Path captureDom(WebDriver driver, Path directory, String fileName) {
         Objects.requireNonNull(driver, "driver is required");
         Objects.requireNonNull(directory, "directory is required");
+        Objects.requireNonNull(fileName, "fileName is required");
+        if (!fileName.matches("[A-Za-z0-9._-]+\\.html")) {
+            throw new IllegalArgumentException("DOM evidence file name must be a simple HTML file name");
+        }
         try {
             Files.createDirectories(directory);
-            Path output = directory.resolve("dom.html");
+            Path output = directory.resolve(fileName);
             Files.writeString(output, EvidenceSanitizer.sanitize(driver.getPageSource()), StandardCharsets.UTF_8);
             return output;
         } catch (IOException exception) {

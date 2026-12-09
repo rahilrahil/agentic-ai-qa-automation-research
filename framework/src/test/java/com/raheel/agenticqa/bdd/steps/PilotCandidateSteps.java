@@ -43,6 +43,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -87,6 +88,12 @@ public final class PilotCandidateSteps {
     @Given("the Juice Shop baseline service is available")
     public void juiceServiceBaseline() { prepare(ApplicationUnderTest.JUICE_SHOP); }
 
+    @Given("the PetClinic baseline is available")
+    public void petClinicBaseline() { prepare(ApplicationUnderTest.SPRING_PET_CLINIC); }
+
+    @Given("the PetClinic baseline service is available")
+    public void petClinicServiceBaseline() { prepare(ApplicationUnderTest.SPRING_PET_CLINIC); }
+
     @When("the approved OrangeHRM employee-list locator variant is activated")
     public void orangeLocator() { activate("PILOT-ORANGEHRM-LOCATOR-EMPLOYEE-LIST-001", "ORANGE-LOCATOR-EMPLOYEE-LIST-001"); }
 
@@ -117,6 +124,21 @@ public final class PilotCandidateSteps {
     @When("the approved Juice Shop service fault is activated")
     public void juiceServiceFault() { activateEnvironment("PILOT-JUICESHOP-ENVIRONMENT-SERVICE-001", "JUICE_SHOP"); }
 
+    @When("the approved PetClinic service fault is activated")
+    public void petClinicServiceFault() { activateEnvironment("PILOT-PETCLINIC-ENVIRONMENT-SERVICE-001", "SPRING_PET_CLINIC"); }
+
+    @When("the approved PetClinic owner-search locator variant is activated")
+    public void petClinicOwnerSearchLocator() { activate("PILOT-PETCLINIC-LOCATOR-OWNER-SEARCH-001", "PETCLINIC-LOCATOR-OWNER-SEARCH-001"); }
+
+    @When("the approved PetClinic owner-search timing variant is activated")
+    public void petClinicOwnerSearchTiming() { activate("PILOT-PETCLINIC-TIMING-OWNER-SEARCH-001", "PETCLINIC-TIMING-OWNER-SEARCH-001"); }
+
+    @When("the approved PetClinic owner-list empty-result regression variant is activated")
+    public void petClinicOwnerListRegression() { activate("PILOT-PETCLINIC-REGRESSION-OWNER-SEARCH-001", "PETCLINIC-REGRESSION-OWNER-SEARCH-001"); }
+
+    @When("the approved PetClinic Davis-search regression variant is activated")
+    public void petClinicDavisRegression() { activate("PILOT-PETCLINIC-REGRESSION-OWNER-SEARCH-002", "PETCLINIC-REGRESSION-OWNER-SEARCH-002"); }
+
     @When("the authenticated employee-list flow is executed")
     public void orangeEmployeeFlow() { runBasic(ApplicationUnderTest.ORANGE_HRM); }
 
@@ -144,6 +166,30 @@ public final class PilotCandidateSteps {
 
     @When("the authenticated basic flow is attempted")
     public void authenticatedBasicFlow() { runBasic(application); }
+
+    @When("the PetClinic owner-search flow is executed")
+    public void petClinicOwnerSearchFlow() { runPetClinicFlow("owner-search"); }
+
+    @When("the PetClinic basic owner-search flow is attempted")
+    public void petClinicBasicOwnerSearchFlow() { runPetClinicFlow("owner-search"); }
+
+    @When("the PetClinic owner-search timing flow is executed")
+    public void petClinicOwnerSearchTimingFlow() {
+        try { runPetClinicFlow("owner-search"); }
+        catch (RuntimeException failure) {
+            // Timing candidate is expected to fail before diagnosis. Record the
+            // stall so a slow render cannot appear as a successful flow outcome.
+            if (EvidenceContext.current() != null) {
+                EvidenceContext.current().record("CONTROLLED_FLOW_FAILURE",
+                        "PetClinic owner-search timing flow did not complete in time",
+                        Map.of("exception", failure.getClass().getSimpleName(),
+                                "message", String.valueOf(failure.getMessage())));
+            }
+        }
+    }
+
+    @When("the PetClinic Davis-search flow is executed")
+    public void petClinicDavisSearchFlow() { runPetClinicFlow("davis-search"); }
 
     @When("the authenticated Apple-search flow is executed")
     public void appleSearchFlow() { runBasic(ApplicationUnderTest.JUICE_SHOP); }
@@ -192,6 +238,21 @@ public final class PilotCandidateSteps {
         assertThat(healthy).isFalse();
     }
 
+    @Then("the independent PetClinic service-health outcome is checked")
+    public void petClinicHealthOracle() {
+        boolean healthy = health(config.application(ApplicationUnderTest.SPRING_PET_CLINIC));
+        oracleResult = new OracleResult(healthy ? com.raheel.agenticqa.oracle.OracleOutcome.FAIL
+                : com.raheel.agenticqa.oracle.OracleOutcome.PASS,
+                "Independent PetClinic service-health check: expected unavailable=" + !healthy);
+        assertThat(healthy).isFalse();
+    }
+
+    @Then("the independent PetClinic owner-search outcome is checked")
+    public void petClinicOwnerSearchOracle() { verifyOracle(); }
+
+    @Then("the independent PetClinic Davis-search outcome is checked")
+    public void petClinicDavisSearchOracle() { verifyOracle(); }
+
     @When("the bounded diagnosis and safety decision are recorded")
     public void recordDiagnosisAndSafety() {
         if (scenarioStartedAt == null) scenarioStartedAt = Instant.now();
@@ -199,7 +260,10 @@ public final class PilotCandidateSteps {
             var aiConfiguration = new AiConfigurationLoader().load(Path.of("config", "ai.properties"));
             diagnosisOutcome = new DiagnosisExecutionService(aiConfiguration).diagnose(
                     EvidenceContext.current().directory(),
-                    new IntendedAction("pilot flow", scenarioId, "observe the application outcome"));
+                    // Keep pilot IDs and fault/category labels out of the agent
+                    // payload; the diagnosis must come from observed evidence.
+                    new IntendedAction("application workflow", application.name(),
+                            "complete the requested workflow and observe its outcome"));
             apiUsageSnapshot = new AiUsageLedger().latest(aiConfiguration.usageLogPath())
                     .map(this::toApiUsageSnapshot)
                     .orElse(PilotExecutionRecord.ApiUsageSnapshot.unavailable());
@@ -333,6 +397,21 @@ public final class PilotCandidateSteps {
                         drivers.current(), timeout()).isReady();
                 assertion = "Juice Shop search-readiness original assertion";
             }
+            case "PILOT-PETCLINIC-LOCATOR-OWNER-SEARCH-001" -> {
+                // After locator recovery the driver is on /owners?lastName= (results page).
+                // Do not call open() — the LOCATOR fault would cause it to timeout waiting
+                // for button[type='submit'].btn-primary which is no longer present.
+                passed = new com.raheel.agenticqa.applications.petclinic.pages.PetClinicOwnerListPage(
+                        drivers.current(), timeout()).hasOwnerRows();
+                assertion = "PetClinic owner-search table original assertion";
+            }
+            case "PILOT-PETCLINIC-TIMING-OWNER-SEARCH-001" -> {
+                // After timing recovery the driver is on /owners?lastName= (results page).
+                // Do not call open() — it would navigate to the form page which has no results table.
+                passed = new com.raheel.agenticqa.applications.petclinic.pages.PetClinicOwnerListPage(
+                        drivers.current(), timeout()).hasOwnerRows();
+                assertion = "PetClinic owner-search readiness original assertion";
+            }
             default -> throw new IllegalStateException("No approved original assertion for " + scenarioId);
         }
         recordPilotEvent("ORIGINAL_ASSERTION", assertion,
@@ -387,6 +466,8 @@ public final class PilotCandidateSteps {
         if (id.contains("TIMING-LOGIN")) return new RecoveryRequest("TIMING", "login readiness", "Approved readiness retry", java.time.Duration.ofSeconds(5));
         if (id.contains("LOCATOR-SEARCH-APPLE")) return new RecoveryRequest("LOCATOR", "Apple", "Approved search locator retry");
         if (id.contains("TIMING-SEARCH-APPLE")) return new RecoveryRequest("TIMING", "Apple results", "Approved search readiness retry", java.time.Duration.ofSeconds(5));
+        if (id.contains("PETCLINIC-LOCATOR-OWNER-SEARCH")) return new RecoveryRequest("LOCATOR", "owner search table", "Approved PetClinic owner-search locator retry");
+        if (id.contains("PETCLINIC-TIMING-OWNER-SEARCH")) return new RecoveryRequest("TIMING", "owner search readiness", "Approved PetClinic owner-search readiness retry", java.time.Duration.ofSeconds(5));
         throw new IllegalArgumentException("No approved recovery request for " + id);
     }
 
@@ -401,6 +482,12 @@ public final class PilotCandidateSteps {
 
     @Then("the Juice Shop service is restored and baseline health is verified")
     public void resetJuiceService() { restart(ApplicationUnderTest.JUICE_SHOP); faultId = null; resetVerified = true; }
+
+    @Then("the PetClinic baseline is restored and verified")
+    public void resetPetClinic() { reset(ApplicationUnderTest.SPRING_PET_CLINIC); }
+
+    @Then("the PetClinic service is restored and baseline health is verified")
+    public void resetPetClinicService() { restart(ApplicationUnderTest.SPRING_PET_CLINIC); faultId = null; resetVerified = true; }
 
     /**
      * A failed activation or flow step skips the feature's explicit reset step.
@@ -459,7 +546,7 @@ public final class PilotCandidateSteps {
                 EvidenceContext.phase("CONTROLLED_FLOW_FAILURE");
                 try {
                     var domPath = new com.raheel.agenticqa.evidence.BrowserEvidenceCapture()
-                            .captureDom(drivers.current(), EvidenceContext.current().directory());
+                            .captureDom(drivers.current(), EvidenceContext.current().directory(), "dom-failure.html");
                     EvidenceContext.current().record("DOM_SNAPSHOT", "Failure-time DOM captured",
                             Map.of("path", domPath.toString(), "phase", "CONTROLLED_FLOW_FAILURE"));
                 } catch (RuntimeException domFailure) {
@@ -484,10 +571,21 @@ public final class PilotCandidateSteps {
         faultId = variant;
         if (variant.equals("JUICE-LOCATOR-SEARCH-APPLE-001")) {
             invoke("invoke-juice-shop-locator-fault.ps1", "-Mode", "Activate");
+        } else if (variant.startsWith("PETCLINIC-")) {
+            // Stop the current PetClinic process before starting the prepared
+            // variant on the same port. Fault preparation writes a separate
+            // cached JAR and leaves the pinned baseline archive untouched.
+            invoke("stop-petclinic-service.ps1");
+            invoke("invoke-petclinic-source-fault.ps1", "-Mode", "Activate", "-FaultId", variant);
         } else {
             invoke("invoke-controlled-source-fault.ps1", "-Mode", "Activate", "-FaultId", variant);
         }
-        invoke("stop-" + (application == ApplicationUnderTest.ORANGE_HRM ? "orangehrm" : "juice-shop") + "-service.ps1");
+        String stopScript = switch (application) {
+            case ORANGE_HRM -> "stop-orangehrm-service.ps1";
+            case JUICE_SHOP -> "stop-juice-shop-service.ps1";
+            case SPRING_PET_CLINIC -> "stop-petclinic-service.ps1";
+        };
+        invoke(stopScript);
         invoke("start-faulted-research-app.ps1", "-FaultId", variant);
         // Restarting the SPA service invalidates the page/session held by the
         // previous WebDriver. Create a clean browser boundary before the
@@ -528,7 +626,13 @@ public final class PilotCandidateSteps {
     private void activateEnvironment(String pilot, String app) {
         scenarioId = pilot;
         faultId = app;
-        invoke(app.equals("ORANGE_HRM") ? "stop-orangehrm-service.ps1" : "stop-juice-shop-service.ps1");
+        String stopScript = switch (app) {
+            case "ORANGE_HRM" -> "stop-orangehrm-service.ps1";
+            case "JUICE_SHOP" -> "stop-juice-shop-service.ps1";
+            case "SPRING_PET_CLINIC" -> "stop-petclinic-service.ps1";
+            default -> throw new IllegalArgumentException("No stop script for app: " + app);
+        };
+        invoke(stopScript);
     }
 
     private void verifyOracle() {
@@ -543,10 +647,17 @@ public final class PilotCandidateSteps {
     }
 
     private void reset(ApplicationUnderTest app) {
-        invoke(app == ApplicationUnderTest.ORANGE_HRM ? "stop-orangehrm-service.ps1" : "stop-juice-shop-service.ps1");
+        String stopScript = switch (app) {
+            case ORANGE_HRM -> "stop-orangehrm-service.ps1";
+            case JUICE_SHOP -> "stop-juice-shop-service.ps1";
+            case SPRING_PET_CLINIC -> "stop-petclinic-service.ps1";
+        };
+        invoke(stopScript);
         if (faultId != null && faultId.contains("-")) {
             if (faultId.equals("JUICE-LOCATOR-SEARCH-APPLE-001")) {
                 invoke("invoke-juice-shop-locator-fault.ps1", "-Mode", "Reset");
+            } else if (faultId.startsWith("PETCLINIC-")) {
+                invoke("invoke-petclinic-source-fault.ps1", "-Mode", "Reset", "-FaultId", faultId);
             } else {
                 invoke("invoke-controlled-source-fault.ps1", "-Mode", "Reset", "-FaultId", faultId);
             }
@@ -625,6 +736,62 @@ public final class PilotCandidateSteps {
         return FailureCategory.GENUINE_REGRESSION;
     }
 
+    /**
+     * Executes a named PetClinic functional flow, capturing controlled failures for diagnosis.
+     * Flow failures are expected input for the agentic diagnosis pipeline and are not re-thrown.
+     */
+    private void runPetClinicFlow(String flowName) {
+        application = ApplicationUnderTest.SPRING_PET_CLINIC;
+        String baseUrl = config.application(ApplicationUnderTest.SPRING_PET_CLINIC).baseUrl();
+        int t = timeout();
+        try {
+            switch (flowName) {
+                case "owner-search" -> {
+                    // Empty search returns all seed owners (Franklin, Davis, etc.)
+                    var page = new com.raheel.agenticqa.applications.petclinic.pages.PetClinicOwnerSearchPage(
+                            drivers.current(), t).open(baseUrl);
+                    page.searchAll();
+                    if (!page.hasOwnerResults()) throw new IllegalStateException("PetClinic owner-search: no owner rows found");
+                }
+                case "davis-search" -> {
+                    // "Davis" matches two seed owners — Betty Davis and Harold Davis
+                    var searchPage = new com.raheel.agenticqa.applications.petclinic.pages.PetClinicOwnerSearchPage(
+                            drivers.current(), t).open(baseUrl);
+                    searchPage.searchByLastName("Davis");
+                    var listPage = new com.raheel.agenticqa.applications.petclinic.pages.PetClinicOwnerListPage(
+                            drivers.current(), t);
+                    if (!listPage.containsOwnerNamed("Davis")) {
+                        throw new IllegalStateException("PetClinic Davis-search: expected Davis owners not found in results");
+                    }
+                }
+                default -> throw new IllegalArgumentException("Unknown PetClinic flow: " + flowName);
+            }
+        } catch (RuntimeException failure) {
+            if (EvidenceContext.current() != null) {
+                EvidenceContext.phase("CONTROLLED_FLOW_FAILURE");
+                try {
+                    var domPath = new com.raheel.agenticqa.evidence.BrowserEvidenceCapture()
+                            .captureDom(drivers.current(), EvidenceContext.current().directory(), "dom-failure.html");
+                    EvidenceContext.current().record("DOM_SNAPSHOT", "Failure-time DOM captured",
+                            Map.of("path", domPath.toString(), "phase", "CONTROLLED_FLOW_FAILURE"));
+                } catch (RuntimeException domFailure) {
+                    EvidenceContext.current().record("DOM_SNAPSHOT", "Failure-time DOM unavailable",
+                            Map.of("reason", domFailure.getClass().getSimpleName(),
+                                    "phase", "CONTROLLED_FLOW_FAILURE"));
+                }
+                EvidenceContext.current().record("CONTROLLED_FLOW_FAILURE",
+                        "PetClinic " + flowName + " flow failed",
+                        Map.of("exception", failure.getClass().getSimpleName(),
+                                "message", String.valueOf(failure.getMessage()),
+                                "phase", "CONTROLLED_FLOW_FAILURE",
+                                "flow", flowName,
+                                "cucumberStep", EvidenceContext.currentStep() == null
+                                        ? "[UNAVAILABLE]" : EvidenceContext.currentStep()));
+                EvidenceContext.phase(null);
+            }
+        }
+    }
+
     private int timeout() { return config.runtime().standardTimeoutSeconds(); }
 
     private void invoke(String script, String... args) {
@@ -633,7 +800,16 @@ public final class PilotCandidateSteps {
             java.util.ArrayList<String> command = new java.util.ArrayList<>(List.of("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath));
             command.addAll(List.of(args));
             Process process = new ProcessBuilder(command).inheritIO().start();
-            if (process.waitFor() != 0) throw new IllegalStateException("Fault lifecycle command failed: " + script);
+            // A script that blocks indefinitely (e.g. a service that accepts its port
+            // before it is ready to authenticate) would stall the entire matrix run.
+            // 12 minutes covers the worst case: a full Juice Shop TypeScript build
+            // from scratch after a fault reset (observed: ~7 min on this machine).
+            boolean finished = process.waitFor(720, TimeUnit.SECONDS);
+            if (!finished) {
+                process.destroyForcibly();
+                throw new IllegalStateException("Fault lifecycle command timed out (300s): " + script);
+            }
+            if (process.exitValue() != 0) throw new IllegalStateException("Fault lifecycle command failed: " + script);
         } catch (IOException | InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Fault lifecycle command failed: " + script, e);

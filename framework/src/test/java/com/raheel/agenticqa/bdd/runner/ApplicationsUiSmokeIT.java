@@ -43,6 +43,7 @@ public final class ApplicationsUiSmokeIT {
         return switch (application) {
             case ORANGE_HRM -> "@orangehrm";
             case JUICE_SHOP -> "@juiceshop";
+            case SPRING_PET_CLINIC -> "@petclinic";
         };
     }
 }

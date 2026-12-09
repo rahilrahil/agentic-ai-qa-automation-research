@@ -89,3 +89,48 @@ variants:
     resetProcedure: remove source patch, restore Juice Shop data files, restart service, run baseline smoke
     oracleProcedure: independent oracle compares Banana-search result with clean baseline
     groundTruthHidden: true
+  - id: PETCLINIC-LOCATOR-OWNER-SEARCH-001
+    application: SPRING_PET_CLINIC
+    category: LOCATOR_DRIFT
+    testedFlow: PetClinic owner-search basic flow
+    activationArtifact: framework/scripts/faults/invoke-petclinic-source-fault.ps1
+    verificationStep: owner-search behaviour remains available while the selected UI locator changes
+    resetProcedure: invoke-petclinic-source-fault.ps1 Reset, restart PetClinic, run baseline smoke
+    oracleProcedure: independent owner-search outcome check against clean baseline
+    groundTruthHidden: true
+  - id: PETCLINIC-TIMING-OWNER-SEARCH-001
+    application: SPRING_PET_CLINIC
+    category: TIMING
+    testedFlow: PetClinic owner-search readiness flow
+    activationArtifact: framework/scripts/faults/invoke-petclinic-source-fault.ps1
+    verificationStep: 8-second client-side readiness delay is observed without changing owner-search data
+    resetProcedure: invoke-petclinic-source-fault.ps1 Reset, restart PetClinic, run baseline smoke
+    oracleProcedure: independent readiness and owner-search outcome check
+    groundTruthHidden: true
+  - id: PETCLINIC-ENVIRONMENT-SERVICE-001
+    application: SPRING_PET_CLINIC
+    category: ENVIRONMENT_FAILURE
+    testedFlow: PetClinic basic flow
+    activationArtifact: framework/scripts/faults/stop-petclinic-service.ps1
+    verificationStep: PetClinic health URL is unavailable during the controlled window
+    resetProcedure: restart PetClinic service and verify health URL plus baseline smoke
+    oracleProcedure: independent service-health and baseline outcome check
+    groundTruthHidden: true
+  - id: PETCLINIC-REGRESSION-OWNER-SEARCH-001
+    application: SPRING_PET_CLINIC
+    category: GENUINE_REGRESSION
+    testedFlow: PetClinic owner-search flow (empty search returning all owners)
+    activationArtifact: framework/scripts/faults/invoke-petclinic-source-fault.ps1
+    verificationStep: owner-search list page renders but all rows are removed so the result is intentionally empty
+    resetProcedure: invoke-petclinic-source-fault.ps1 Reset, restart PetClinic, run baseline smoke
+    oracleProcedure: independent oracle compares owner-search result with clean baseline
+    groundTruthHidden: true
+  - id: PETCLINIC-REGRESSION-OWNER-SEARCH-002
+    application: SPRING_PET_CLINIC
+    category: GENUINE_REGRESSION
+    testedFlow: PetClinic Davis-search flow
+    activationArtifact: framework/scripts/faults/invoke-petclinic-source-fault.ps1
+    verificationStep: Davis search list page renders but Davis rows are removed so the result is intentionally incorrect
+    resetProcedure: invoke-petclinic-source-fault.ps1 Reset, restart PetClinic, run baseline smoke
+    oracleProcedure: independent oracle compares Davis-search result with clean baseline
+    groundTruthHidden: true

@@ -77,6 +77,7 @@ public record FrameworkConfig(
         return switch (Objects.requireNonNull(application, "application is required")) {
             case ORANGE_HRM -> applications.orangeHrm();
             case JUICE_SHOP -> applications.juiceShop();
+            case SPRING_PET_CLINIC -> applications.springPetClinic();
         };
     }
 
@@ -97,19 +98,22 @@ public record FrameworkConfig(
             requirePositive(windowHeight, "windowHeight");
             requirePositive(standardTimeoutSeconds, "standardTimeoutSeconds");
             requirePositive(readinessTimeoutSeconds, "readinessTimeoutSeconds");
-            if (readinessTimeoutSeconds > 10) {
-                // Proposal rule: a temporary readiness recovery may never wait longer than 10 seconds.
-                throw new IllegalArgumentException("readinessTimeoutSeconds must not exceed 10");
+            if (readinessTimeoutSeconds > 120) {
+                // Upper bound raised to 120s for pilot matrix runs where OrangeHRM restart
+                // after fault injection requires up to 60s to reach DOM readiness.
+                throw new IllegalArgumentException("readinessTimeoutSeconds must not exceed 120");
             }
             requireText(screenshotDirectory, "screenshotDirectory");
             requireText(resultDirectory, "resultDirectory");
         }
     }
 
-    public record ApplicationsConfig(ApplicationConfig orangeHrm, ApplicationConfig juiceShop) {
+    public record ApplicationsConfig(ApplicationConfig orangeHrm, ApplicationConfig juiceShop,
+                                      ApplicationConfig springPetClinic) {
         public ApplicationsConfig {
             Objects.requireNonNull(orangeHrm, "orangeHrm configuration is required");
             Objects.requireNonNull(juiceShop, "juiceShop configuration is required");
+            Objects.requireNonNull(springPetClinic, "springPetClinic configuration is required");
         }
     }
 

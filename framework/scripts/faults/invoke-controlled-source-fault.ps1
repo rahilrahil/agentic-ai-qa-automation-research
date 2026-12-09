@@ -39,16 +39,44 @@ if (-not (Test-Path -LiteralPath $PatchPath)) {
 }
 
 if ($Mode -eq 'Activate') {
-    & git -C $ApplicationRoot apply --ignore-whitespace --recount --unidiff-zero --check $PatchPath
-    if ($LASTEXITCODE -ne 0) { throw "Cannot apply $FaultId to the clean application baseline." }
+    # PowerShell 5.1 promotes native-command stderr to a terminating NativeCommandError
+    # when $ErrorActionPreference = 'Stop'. Wrap in try/catch so a failed check
+    # (patch already applied) uses $LASTEXITCODE rather than throwing NativeCommandError
+    # with an uninformative message.
+    $activateCheck = -1
+    try {
+        & git -C $ApplicationRoot apply --ignore-whitespace --recount --unidiff-zero --check $PatchPath 2>$null
+        $activateCheck = $LASTEXITCODE
+    } catch {
+        $activateCheck = if ($LASTEXITCODE -ne 0) { $LASTEXITCODE } else { -1 }
+    }
+    if ($activateCheck -ne 0) { throw "Cannot apply $FaultId to the clean application baseline." }
     & git -C $ApplicationRoot apply --ignore-whitespace --recount --unidiff-zero $PatchPath
     if ($LASTEXITCODE -ne 0) { throw "Activation failed for $FaultId." }
     Write-Output "$FaultId activated. Restart/rebuild the affected application before running its scenario."
     exit 0
 }
 
-& git -C $ApplicationRoot apply --ignore-whitespace --recount --unidiff-zero --reverse --check $PatchPath
-if ($LASTEXITCODE -ne 0) { throw "Cannot reset $FaultId because the expected activated source is not present." }
+# Check whether the fault patch is currently applied before reversing. If it was
+# never applied (e.g. activation failed before git apply ran, or a previous reset
+# already cleaned the file), reverse-applying would fail and the cleanup path would
+# skip restart, leaving every subsequent baseline step without a running application.
+# Treat "not applied" as an already-clean state: restore from HEAD and exit cleanly.
+# PowerShell 5.1 with $ErrorActionPreference='Stop' promotes native-command stderr to
+# a terminating NativeCommandError before $LASTEXITCODE can be tested. Wrap in
+# try/catch so the idempotent-reset path always runs on a failed --reverse --check.
+$reverseCheck = -1
+try {
+    & git -C $ApplicationRoot apply --ignore-whitespace --recount --unidiff-zero --reverse --check $PatchPath 2>$null
+    $reverseCheck = $LASTEXITCODE
+} catch {
+    $reverseCheck = if ($LASTEXITCODE -ne 0) { $LASTEXITCODE } else { -1 }
+}
+if ($reverseCheck -ne 0) {
+    & git -C $ApplicationRoot restore --source=HEAD -- $SourcePath
+    Write-Output "$FaultId was not in activated state; source file restored from HEAD (idempotent reset)."
+    exit 0
+}
 & git -C $ApplicationRoot apply --ignore-whitespace --recount --unidiff-zero --reverse $PatchPath
 if ($LASTEXITCODE -ne 0) { throw "Reset failed for $FaultId." }
 & git -C $ApplicationRoot restore --source=HEAD -- $SourcePath
