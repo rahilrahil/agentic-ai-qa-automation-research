@@ -2,6 +2,10 @@
 
 This document records exactly what this implementation batch completes and what remains blocked by later research stages or supervisor confirmation.
 
+## Study scope change — OrangeHRM withdrawn (9 December 2026)
+
+**Supervisor approved.** OrangeHRM Open Source 5.9 is withdrawn from the study. The two confirmed research applications are OWASP Juice Shop 20.3.0 and Spring PetClinic. The 360-entry official comparison dataset is formed by the completed JuiceShop 180-run matrix plus the completed PetClinic 180-run matrix. The OrangeHRM 180-run matrix is cancelled. Decision recorded in `docs/research-decision-register.md` as change-control entry 2026-12-09-DEC-01. `ScenarioMatrix.RESEARCH_APPLICATIONS` must be updated (replace ORANGE_HRM with SPRING_PET_CLINIC) before any held-out execution is started.
+
 ## PetClinic 180-run comparison matrix - 9 December 2026
 
 **All 180 entries checkpointed and verified.** The PetClinic pilot comparison matrix completed with `180/180` records. All five conditions (P, P_RISK, P_CONFIDENCE, B2, B1) × four thresholds (60, 70, 80, 90) × three scenarios × three repeats are covered; every Cucumber run is marked `PASSED` and all 180 baseline resets are verified.
