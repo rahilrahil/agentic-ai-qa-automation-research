@@ -15,10 +15,12 @@ import java.util.List;
 public final class ScenarioMatrix {
     public static final int SLOTS_PER_CATEGORY_AND_APPLICATION = 10;
 
+    // OrangeHRM withdrawn 9 December 2026 (supervisor approved, DEC-01 change-control 2026-12-09-DEC-01).
+    // PetClinic replaces it as the second research application.
     /** Applications that have been formally onboarded for research scenario design. */
     public static final java.util.Set<ApplicationUnderTest> RESEARCH_APPLICATIONS =
             java.util.Collections.unmodifiableSet(java.util.EnumSet.of(
-                    ApplicationUnderTest.ORANGE_HRM, ApplicationUnderTest.JUICE_SHOP));
+                    ApplicationUnderTest.JUICE_SHOP, ApplicationUnderTest.SPRING_PET_CLINIC));
 
     private ScenarioMatrix() {
     }
