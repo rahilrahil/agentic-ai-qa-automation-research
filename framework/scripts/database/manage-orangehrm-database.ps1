@@ -13,8 +13,12 @@ $ClientTool = Join-Path $MysqlBin 'mysql.exe'
 $Snapshot = [System.IO.Path]::GetFullPath((Join-Path $ResearchRoot $SnapshotPath))
 $Database = 'orangehrm_research'
 $ApplicationUser = 'orangehrm_app'
-$ApplicationPassword = '$ApplicationPassword = $env:ORANGEHRM_APP_DB_PASSWORD'
+$ApplicationPassword = $env:ORANGEHRM_APP_DB_PASSWORD
 $Password = if ($env:ORANGEHRM_DB_ROOT_PASSWORD) { $env:ORANGEHRM_DB_ROOT_PASSWORD } else { '' }
+
+if ([string]::IsNullOrWhiteSpace($ApplicationPassword)) {
+    throw "Set ORANGEHRM_APP_DB_PASSWORD before restoring the OrangeHRM research database."
+}
 
 if (-not (Test-Path -LiteralPath $ClientTool -PathType Leaf)) {
     throw "MariaDB client was not found: $ClientTool"
