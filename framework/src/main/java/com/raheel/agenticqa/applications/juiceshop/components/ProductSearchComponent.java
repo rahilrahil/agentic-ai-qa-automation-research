@@ -11,6 +11,8 @@ import java.nio.charset.StandardCharsets;
 public final class ProductSearchComponent extends BaseComponent {
     private static final By SEARCH_CONTROL =
             By.cssSelector("#searchQuery button[aria-label='Open search']");
+    private static final By RULES_ONLY_FALLBACK =
+            By.cssSelector("#searchQuery button.search-toggle");
     private static final By SEARCH_INPUT = By.cssSelector("#searchQuery input");
     private final DomEventActions domEvents;
 
@@ -21,6 +23,23 @@ public final class ProductSearchComponent extends BaseComponent {
 
     public void searchFor(String query) {
         searchFor(query, SEARCH_CONTROL);
+    }
+
+    /** B1 may use only this source-audited alternative and only when it is unique and visible. */
+    public boolean hasUniqueVisibleRulesFallback() {
+        return driver.findElements(RULES_ONLY_FALLBACK).stream().filter(org.openqa.selenium.WebElement::isDisplayed).count() == 1;
+    }
+
+    public void searchForUsingRulesFallback(String query) {
+        if (driver.getCurrentUrl().contains("#/search")) {
+            String baseUrl = driver.getCurrentUrl().split("#", 2)[0];
+            driver.get(baseUrl + "#/");
+            wait.until(d -> !d.findElements(By.cssSelector("app-root")).isEmpty());
+        }
+        if (!hasUniqueVisibleRulesFallback()) {
+            throw new IllegalStateException("B1 fallback search control is not uniquely visible");
+        }
+        searchFor(query, RULES_ONLY_FALLBACK);
     }
 
     /**

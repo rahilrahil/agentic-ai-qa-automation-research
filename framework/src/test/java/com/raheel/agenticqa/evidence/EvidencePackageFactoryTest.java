@@ -31,8 +31,9 @@ class EvidencePackageFactoryTest {
     void promotesControlledFlowFailureAndFailureDomToAgentEvidence() throws Exception {
         var root = Files.createTempDirectory("controlled-flow-evidence");
         var recorder = new ScenarioEvidenceRecorder(root, "scenario");
+        Files.writeString(recorder.directory().resolve("dom-failure.html"), "<main>Failure DOM content</main>");
         recorder.record("DOM_SNAPSHOT", "Failure-time DOM captured", Map.of(
-                "path", "artifacts/results/PetClinic_owner-search_locator_drift_candidate/dom.html",
+                "path", "dom-failure.html",
                 "phase", "CONTROLLED_FLOW_FAILURE"));
         recorder.record("CONTROLLED_FLOW_FAILURE", "Authenticated application flow failed", Map.of(
                 "cucumberStep", "the authenticated Apple-search flow is executed",
@@ -45,8 +46,24 @@ class EvidencePackageFactoryTest {
         assertThat(result.failedStep()).isEqualTo("the authenticated Apple-search flow is executed");
         assertThat(result.errorMessage()).contains("Authenticated application flow failed");
         assertThat(result.stackTrace()).isEqualTo("TimeoutException");
-        String agentVisibleDomReference = result.domOrAccessibility().orElseThrow();
-        assertThat(agentVisibleDomReference).isEqualTo("dom.html");
-        assertThat(agentVisibleDomReference).doesNotContain("locator_drift");
+        String agentVisibleDom = result.domOrAccessibility().orElseThrow();
+        assertThat(agentVisibleDom).isEqualTo("<main>Failure DOM content</main>");
+        assertThat(agentVisibleDom).doesNotContain("locator_drift");
+    }
+
+    @Test
+    void readsScreenshotBytesOnlyFromTheRunDirectory() throws Exception {
+        var root = Files.createTempDirectory("screenshot-evidence");
+        var recorder = new ScenarioEvidenceRecorder(root, "scenario");
+        byte[] pngLike = new byte[]{(byte) 0x89, 'P', 'N', 'G'};
+        Files.write(recorder.directory().resolve("screenshot-diagnosis.png"), pngLike);
+        recorder.record("SCREENSHOT_SNAPSHOT", "Screenshot captured", Map.of("path", "screenshot-diagnosis.png"));
+        recorder.finish("PASSED", null, null);
+
+        var result = new EvidencePackageFactory().fromRun(recorder.directory(),
+                new IntendedAction("Product search", "search control", "Search for Apple"));
+
+        assertThat(result.screenshotDataUrl().orElseThrow()).startsWith("data:image/png;base64,");
+        assertThat(result.screenshotSha256()).isPresent();
     }
 }

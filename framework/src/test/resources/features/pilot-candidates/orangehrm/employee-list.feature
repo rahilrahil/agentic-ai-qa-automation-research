@@ -7,6 +7,7 @@ Feature: OrangeHRM employee-list pilot candidates
     When the approved OrangeHRM employee-list locator variant is activated
     And the authenticated employee-list flow is executed
     When the bounded diagnosis and safety decision are recorded
+    Then the hidden fault activation is independently validated
     Then the original assertion is re-run and recorded
     Then the independent employee-list outcome is checked
     And the OrangeHRM baseline is restored and verified
@@ -17,5 +18,6 @@ Feature: OrangeHRM employee-list pilot candidates
     When the approved OrangeHRM employee-list regression variant is activated
     And the authenticated employee-list flow is executed
     When the bounded diagnosis and safety decision are recorded
+    Then the hidden fault activation is independently validated
     Then the independent employee-list outcome is checked
     And the OrangeHRM baseline is restored and verified

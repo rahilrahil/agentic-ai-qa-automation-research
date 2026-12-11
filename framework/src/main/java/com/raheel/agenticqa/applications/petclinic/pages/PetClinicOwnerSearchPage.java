@@ -12,6 +12,8 @@ public final class PetClinicOwnerSearchPage {
     // The .btn-primary class is the locator drift target: the LOCATOR fault removes it
     // while keeping type="submit" so form submission still works for the independent oracle.
     private static final By FIND_OWNER_BUTTON = By.cssSelector("button[type='submit'].btn-primary");
+    private static final By RULES_ONLY_FALLBACK =
+            By.cssSelector("button[type='submit'].btn-secondary");
     private static final By LAST_NAME_FIELD = By.id("lastName");
     private static final By OWNER_TABLE = By.cssSelector("table.table");
     private static final By OWNER_ROWS = By.cssSelector("table.table tbody tr");
@@ -38,6 +40,37 @@ public final class PetClinicOwnerSearchPage {
         new WebDriverWait(driver, Duration.ofSeconds(timeoutSeconds))
                 .until(ExpectedConditions.presenceOfElementLocated(OWNER_TABLE));
         return this;
+    }
+
+    /** B1 may use the reviewed alternate class only when one visible submit button matches. */
+    public boolean hasUniqueVisibleRulesFallback() {
+        return driver.findElements(RULES_ONLY_FALLBACK).stream().filter(org.openqa.selenium.WebElement::isDisplayed).count() == 1;
+    }
+
+    public PetClinicOwnerSearchPage searchAllUsingRulesFallback() {
+        if (!driver.getCurrentUrl().contains("/owners/find")) {
+            String baseUrl = driver.getCurrentUrl().replaceAll("(https?://[^/]+).*", "$1");
+            driver.get(baseUrl + "/owners/find");
+        }
+        if (!hasUniqueVisibleRulesFallback()) {
+            throw new IllegalStateException("B1 owner-search fallback is not uniquely visible");
+        }
+        driver.findElement(RULES_ONLY_FALLBACK).click();
+        new WebDriverWait(driver, Duration.ofSeconds(timeoutSeconds))
+                .until(ExpectedConditions.presenceOfElementLocated(OWNER_TABLE));
+        return this;
+    }
+
+    /** Empty results count only on the actual owner-list route with its table rendered. */
+    public boolean hasEmptyOwnerList() {
+        if (!driver.getCurrentUrl().contains("/owners")) return false;
+        try {
+            new WebDriverWait(driver, Duration.ofSeconds(timeoutSeconds))
+                    .until(ExpectedConditions.presenceOfElementLocated(OWNER_TABLE));
+            return driver.findElements(OWNER_ROWS).isEmpty();
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
     }
 
     /**

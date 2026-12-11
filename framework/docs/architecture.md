@@ -27,7 +27,7 @@ AI-client credentials remain outside `FrameworkConfig`: `framework/config/ai.pro
 
 ## Execution selection boundary
 
-`execution.applications` in the master `framework.properties` is the single source of truth for local execution. The same selected set drives the PowerShell server lifecycle, readiness checks and Cucumber application tags. This prevents a scenario from being executed for an application whose local service was not selected, and permits one application or both applications to run without multiple configuration files.
+`execution.applications` in the master `framework.properties` is the default source of truth for local execution. `RESEARCH_APPLICATIONS` is a temporary process-level override consumed by both Java configuration and the PowerShell server lifecycle. The same selected set drives server lifecycle, readiness checks and Cucumber application tags, so matrix runs can select the application for each scenario without editing the tracked properties file.
 
 ## Research boundary
 

@@ -1,12 +1,12 @@
 # Agentic AI QA Research Framework
 
-This project is the shared Java/Selenium 4, JUnit 5 and Cucumber framework for OrangeHRM and OWASP Juice Shop. Java 21 bytecode compatibility is retained; the runtime Java version is reported as environment metadata and is not a hard-stop. The completed foundation, controlled fault boundary, evidence budget, scenario/repeat records, dataset separation, AI client boundary, environment reset and local-source boundary are implemented. Full pilot execution, risk/recovery decisions and held-out experiments remain later research stages.
+This project is a shared Java/Selenium 4, JUnit 5 and Cucumber framework for OrangeHRM, OWASP Juice Shop and Spring PetClinic. The supervisor-approved study scope is Juice Shop 20.3.0 and Spring PetClinic; OrangeHRM remains in the repository but is withdrawn from this study. Java 21 bytecode compatibility is retained; the runtime Java version is reported as environment metadata. A corrected 360-entry comparison matrix is being prepared and requires the researcher's explicit approval before live execution.
 
 ## Design rules
 
 - Shared browser, configuration, scenario and reporting contracts are implemented once.
-- Application code is separated under `applications/orangehrm` and `applications/juiceshop`.
-- UI feature files are separated under `features/ui/orangehrm` and `features/ui/juiceshop`; shared Java steps remain reusable.
+- Application code is separated under `applications/orangehrm`, `applications/juiceshop` and `applications/petclinic`.
+- UI feature files are separated by application; shared Java steps remain reusable.
 - Page Objects compose small UI components; step definitions never contain raw Selenium locators.
 - Assertions and independent research oracles do not belong in Page Objects.
 - Comments explain intent, safety boundaries or non-obvious design decisions rather than repeating code.
@@ -24,18 +24,17 @@ From the `research-apps` root, start the applications selected by `execution.app
 .\start-research-apps.ps1
 ```
 
-From any PowerShell location, use this single command to start the default two-application setup:
+From any PowerShell location, use this single command to start the applications selected in `framework.properties`:
 
 ```powershell
 cd "C:\Users\Raheel.ahmed\Documents\Codex\2026-11-07\ac\work\research-apps"; .\start-research-apps.ps1
 ```
 
-With the default selection, the local URLs are:
+The current `framework.properties` selection is `SPRING_PET_CLINIC`, so its local URL is:
 
-- OrangeHRM: `http://localhost:8080/orangehrm/`
-- OWASP Juice Shop: `http://localhost:3000/`
+- Spring PetClinic: `http://localhost:8090/`
 
-To start one application, change only `execution.applications` in `framework.properties` to `ORANGE_HRM` or `JUICE_SHOP`, then run the same command. Stop the services selected in that setting with:
+For both approved research applications, set `execution.applications=JUICE_SHOP,SPRING_PET_CLINIC`. Their local URLs are Juice Shop `http://localhost:3000/` and Spring PetClinic `http://localhost:8090/`. To start a single application, set one enum value in the same property. Stop the selected services with:
 
 ```powershell
 .\stop-research-apps.ps1
@@ -99,11 +98,38 @@ Compile and package without UI tests:
 
 All non-secret runtime configuration is in `src/main/resources/framework.properties`. Override any listed key with a matching Java system property. The ignored `config/framework.local.properties` file supplies local credentials, and the four credential environment variables can override it. `ORANGEHRM_BASE_URL` and `JUICESHOP_BASE_URL` are the supported environment-variable URL overrides.
 
-`execution.applications` is the single selection control for the local lifecycle and UI suite. Set it to `ORANGE_HRM`, `JUICE_SHOP`, or `ORANGE_HRM,JUICE_SHOP`. The UI script starts only the selected application services, waits only for their URLs, executes only their tagged scenarios, and stops only those services.
+`execution.applications` is the default selection control for the local lifecycle and UI suite. Set it to `ORANGE_HRM`, `JUICE_SHOP`, `SPRING_PET_CLINIC`, or a comma-separated selection. For a temporary matrix or single-command selection, set `RESEARCH_APPLICATIONS` to the same value; Java configuration and the PowerShell lifecycle then use the same application set without editing the tracked properties file. The UI script starts only the selected application services, waits only for their URLs, executes only their tagged scenarios, and stops only those services.
 
 For visible Chrome runs, `runtime.maximize=false` uses the fixed `runtime.windowWidth` and `runtime.windowHeight` viewport. Set `runtime.maximize=true` to call Selenium's browser maximize operation instead. Keep `runtime.headless=false` when you want to watch the browser.
 
 Checkout card values are configuration-owned under `testData.juiceShop.*`. The configured number is synthetic Juice Shop test data and is not written to logs or the user workbook.
+
+## Comparison matrix approval gate
+
+The current proposed design is 5 comparison conditions × 4 confidence thresholds × 6 scenarios × 3 repeats = 360 entries. The proposed six-case map uses three Juice Shop scenarios (locator, timing and regression) plus three PetClinic scenarios (locator, environment and regression), so all four failure categories are represented across the matrix. The researcher must review and approve the exact scenario mix before any live matrix run.
+
+Use `-PlanOnly` to validate the plan without launching browsers, calling the AI API or creating execution records:
+
+```powershell
+pwsh -NoProfile -File .\scripts\run-comparison-matrix.ps1 `
+  -OutputDirectory artifacts/results/pre-matrix-plan-audit `
+  -ReviewMap config/comparison-review-map-360.properties `
+  -Dataset pilot -ScenarioPermitted -HardStop:$false -PlanOnly
+```
+
+Live execution of this 360-entry map is blocked unless `-ResearchMatrixApproved` is supplied after the researcher explicitly approves the scenario set and matrix launch. Do not use that switch before approval.
+
+## Analyzing a completed 360-record matrix
+
+`scripts/analyze-comparison-matrix.ps1` validates and analyzes only complete `pilot-execution-v3` records and refuses partial or off-design data. It reads one directory that contains a `full/` folder holding all 360 records. The corrected study keeps Juice Shop and PetClinic in separate result directories, so copy both `full/` folders into one scratch directory first (copy, never move; the originals stay untouched), then run:
+
+```powershell
+.\scripts\analyze-comparison-matrix.ps1 -MatrixDirectory <merged-directory> `
+  -ReportPath artifacts/comparison-matrix-analysis-v3-corrected.json `
+  -SupplementPath artifacts/comparison-matrix-supplement-v3-corrected.csv
+```
+
+Pass explicit `-ReportPath` and `-SupplementPath` values: the defaults overwrite `artifacts/comparison-matrix-analysis.json`, which holds the superseded legacy analysis. AI-condition records whose provider call failed (for example HTTP 429) carry no diagnosis and measure the API, not the condition: the analyzer warns about them, lists `apiOutcome` in the supplement, and refuses to analyze them when `-RequireAllAiDiagnosed` is passed. Use that switch for any result you intend to report. The report contains per-condition and per-threshold counts, Cochran's Q and ten exact McNemar tests with Holm correction; the CSV is the sanitized run-level supplement.
 
 ## Current research boundary
 

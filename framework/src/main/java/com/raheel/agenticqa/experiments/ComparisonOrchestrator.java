@@ -2,6 +2,7 @@ package com.raheel.agenticqa.experiments;
 
 import com.raheel.agenticqa.safety.RiskAssessment;
 import com.raheel.agenticqa.config.FrozenConfigurationGuard;
+import com.raheel.agenticqa.config.FrameworkConfig;
 
 import java.nio.file.Path;
 import java.util.Map;
@@ -33,6 +34,14 @@ public final class ComparisonOrchestrator {
 
     public ComparisonConditionPolicy validateB2(String dataset, Path manifest, RiskAssessment risk) {
         SandboxVerification.Result sandbox = new SandboxVerification().verify(manifest);
+        if (!sandbox.verified()) throw new IllegalStateException(sandbox.explanation());
+        return validate(ComparisonCondition.B2, dataset, true, risk);
+    }
+
+    /** Live browser B2 validation also proves the selected application URLs are local. */
+    public ComparisonConditionPolicy validateB2(String dataset, Path manifest, RiskAssessment risk,
+                                                FrameworkConfig config) {
+        SandboxVerification.Result sandbox = new SandboxVerification().verify(manifest, config);
         if (!sandbox.verified()) throw new IllegalStateException(sandbox.explanation());
         return validate(ComparisonCondition.B2, dataset, true, risk);
     }

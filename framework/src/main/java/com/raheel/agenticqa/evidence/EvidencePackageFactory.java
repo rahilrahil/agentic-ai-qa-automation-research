@@ -7,6 +7,9 @@ import com.raheel.agenticqa.scenarios.registry.IntendedAction;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,8 +29,9 @@ public final class EvidencePackageFactory {
         String stack = "[UNAVAILABLE]";
         String dom = null;
         String failureDom = null;
-        String screenshot = evidenceFileName(readResult(runDirectory, "screenshotPath"));
+        String screenshotPath = null;
         String environment = null;
+        List<String> observations = new ArrayList<>();
         List<String> history = new ArrayList<>();
         Path events = runDirectory.resolve("events.jsonl");
         try {
@@ -51,12 +55,18 @@ public final class EvidencePackageFactory {
                 } else if ("DOM_SNAPSHOT".equals(type)) {
                     String path = event.path("path").asText(null);
                     if ("CONTROLLED_FLOW_FAILURE".equals(event.path("phase").asText())) {
-                        failureDom = path == null ? failureDom : evidenceFileName(path);
+                        failureDom = readEvidenceText(runDirectory, path, failureDom);
                     } else if (path != null) {
-                        dom = evidenceFileName(path);
+                        dom = readEvidenceText(runDirectory, path, dom);
                     }
+                } else if ("SCREENSHOT_SNAPSHOT".equals(type)) {
+                    screenshotPath = event.path("path").asText(screenshotPath);
                 } else if ("BROWSER_STATUS".equals(type) || "SERVICE_HEALTH".equals(type)) {
                     environment = event.toString();
+                } else if ("PAGE_READINESS".equals(type)) {
+                    observations.add("PAGE_READINESS " + event.path("message").asText("")
+                            + "; elapsedMillis=" + event.path("elapsedMillis").asText("[UNAVAILABLE]")
+                            + "; ready=" + event.path("ready").asText("[UNAVAILABLE]"));
                 } else if ("PREVIOUS_RUN_HISTORY".equals(type) && event.has("runIds")) {
                     for (String id : event.path("runIds").asText("").split(",")) {
                         if (!id.isBlank()) history.add(EvidenceSanitizer.sanitize(id));
@@ -66,28 +76,64 @@ public final class EvidencePackageFactory {
         } catch (IOException exception) {
             throw new IllegalStateException("Unable to read persisted scenario evidence", exception);
         }
+        String selectedDom = failureDom == null ? dom : failureDom;
+        String screenshotPayload = screenshotDataUrl(runDirectory, screenshotPath);
         return new EvidencePackage(EvidenceSanitizer.sanitize(failedStep),
                 EvidenceSanitizer.sanitize(error), EvidenceSanitizer.sanitize(stack), intendedAction,
-                java.util.Optional.ofNullable(EvidenceSanitizer.sanitize(failureDom == null ? dom : failureDom)),
-                java.util.Optional.ofNullable(EvidenceSanitizer.sanitize(screenshot)),
-                java.util.Optional.ofNullable(EvidenceSanitizer.sanitize(environment)), List.copyOf(history));
+                java.util.Optional.ofNullable(EvidenceSanitizer.sanitize(selectedDom)),
+                java.util.Optional.ofNullable(screenshotPath),
+                java.util.Optional.ofNullable(screenshotPayload),
+                java.util.Optional.ofNullable(sha256(screenshotPayload)),
+                java.util.Optional.ofNullable(EvidenceSanitizer.sanitize(environment)),
+                observations.stream().map(EvidenceSanitizer::sanitize).toList(), List.copyOf(history));
     }
 
-    private String readResult(Path directory, String field) {
-        Path result = directory.resolve("scenario-result.json");
-        if (!Files.isRegularFile(result)) return null;
-        try { return mapper.readTree(result.toFile()).path(field).asText(null); }
-        catch (IOException exception) { return null; }
+    private String readEvidenceText(Path runDirectory, String rawPath, String fallback) {
+        Path path = resolveEvidencePath(runDirectory, rawPath);
+        if (path == null || !Files.isRegularFile(path)) return fallback;
+        try { return Files.readString(path); }
+        catch (IOException exception) { return fallback; }
     }
 
-    /**
-     * Keep scenario IDs and fault labels embedded in artifact directory names
-     * out of the diagnosis payload while retaining the evidence file reference.
-     */
-    private String evidenceFileName(String path) {
-        if (path == null || path.isBlank()) return path;
-        String portable = path.replace('\\', '/');
-        int separator = portable.lastIndexOf('/');
-        return separator >= 0 ? portable.substring(separator + 1) : portable;
+    private String screenshotDataUrl(Path runDirectory, String rawPath) {
+        Path path = resolveEvidencePath(runDirectory, rawPath);
+        if (path == null || !Files.isRegularFile(path)) return null;
+        try {
+            String name = path.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+            String mime = name.endsWith(".jpg") || name.endsWith(".jpeg") ? "image/jpeg" : "image/png";
+            return "data:" + mime + ";base64," + Base64.getEncoder().encodeToString(Files.readAllBytes(path));
+        } catch (IOException exception) {
+            return null;
+        }
     }
+
+    private String sha256(String dataUrl) {
+        if (dataUrl == null) return null;
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(dataUrl.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is unavailable", impossible);
+        }
+    }
+
+    private Path resolveEvidencePath(Path runDirectory, String rawPath) {
+        if (rawPath == null || rawPath.isBlank()) return null;
+        try {
+            Path root = runDirectory.toAbsolutePath().normalize();
+            Path raw = Path.of(rawPath);
+            if (raw.isAbsolute()) {
+                Path resolved = raw.normalize();
+                return resolved.startsWith(root) ? resolved : null;
+            }
+            Path resolved = root.resolve(raw).normalize();
+            if (resolved.startsWith(root) && Files.isRegularFile(resolved)) return resolved;
+            Path leaf = raw.getFileName() == null ? null : root.resolve(raw.getFileName()).normalize();
+            return leaf != null && leaf.startsWith(root) ? leaf : null;
+        } catch (RuntimeException invalidPath) {
+            return null;
+        }
+    }
+
 }

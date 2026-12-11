@@ -26,12 +26,20 @@ public final class WebDriverIndependentOracleFactory {
         int timeout = config.runtime().standardTimeoutSeconds();
         Map<String, Supplier<OracleResult>> checks = new LinkedHashMap<>();
         checks.put("PILOT-JUICESHOP-LOCATOR-SEARCH-APPLE-001", () -> juiceSearch(driver, timeout, "Apple"));
-        checks.put("PILOT-JUICESHOP-TIMING-SEARCH-APPLE-001", () -> juiceSearch(driver, timeout, "Apple"));
-        checks.put("PILOT-JUICESHOP-REGRESSION-SEARCH-APPLE-001", () -> juiceEmptySearch(driver, timeout, "Apple"));
+        // The timing fault deliberately delays the search response by the configured
+        // delay. Use the readiness budget for this oracle; the normal five-second
+        // interaction timeout is exactly at the fault boundary and can turn a valid
+        // delayed result into an UNKNOWN timeout.
+        checks.put("PILOT-JUICESHOP-TIMING-SEARCH-APPLE-001",
+                () -> juiceTimingSearch(config.applications().juiceShop().baseUrl(),
+                        config.runtime().readinessTimeoutSeconds()));
+        checks.put("PILOT-JUICESHOP-REGRESSION-SEARCH-APPLE-001", () -> juiceSearch(driver, timeout, "Apple"));
         checks.put("PILOT-JUICESHOP-BASELINE-SEARCH-APPLE-001", () -> juiceSearch(driver, timeout, "Apple"));
         checks.put("PILOT-JUICESHOP-REGRESSION-SEARCH-BANANA-001", () -> juiceSearch(driver, timeout, "Banana"));
         checks.put("PILOT-JUICESHOP-ENVIRONMENT-SERVICE-001",
                 () -> serviceHealth(config.applications().juiceShop().healthUrl()));
+        checks.put("PILOT-PETCLINIC-ENVIRONMENT-SERVICE-001",
+                () -> serviceHealth(config.applications().springPetClinic().healthUrl()));
         checks.put("PILOT-ORANGEHRM-LOCATOR-EMPLOYEE-LIST-001", () -> orangeEmployeeList(driver, timeout));
         checks.put("PILOT-ORANGEHRM-TIMING-LOGIN-001", () -> orangeLoginReadiness(driver));
         checks.put("PILOT-ORANGEHRM-REGRESSION-EMPLOYEE-LIST-001", () -> orangeEmployeeList(driver, timeout));
@@ -68,6 +76,37 @@ public final class WebDriverIndependentOracleFactory {
                     "Independent product-result check for " + query + ": visible=" + visible + ", empty=" + empty);
         } catch (RuntimeException exception) {
             return new OracleResult(OracleOutcome.UNKNOWN, "Juice Shop oracle unavailable: " + exception.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * The timing candidate deliberately delays the application response before
+     * the browser can reach the search route. Verify the application postcondition
+     * through its permitted HTTP search endpoint, independently of the UI locator
+     * flow and without using the hidden fault label or fault validator result.
+     */
+    private static OracleResult juiceTimingSearch(String baseUrl, int timeoutSeconds) {
+        String endpoint = baseUrl.endsWith("/")
+                ? baseUrl + "rest/products/search?q=Apple"
+                : baseUrl + "/rest/products/search?q=Apple";
+        try {
+            HttpURLConnection connection = (HttpURLConnection) URI.create(endpoint).toURL().openConnection();
+            connection.setConnectTimeout(3000);
+            connection.setReadTimeout(Math.max(1000, timeoutSeconds * 1000));
+            int status = connection.getResponseCode();
+            String body;
+            try (var stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream()) {
+                body = stream == null ? "" : new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            }
+            boolean productPresent = body.contains("Apple Juice (1000ml)") || body.contains("Apple");
+            boolean passed = status >= 200 && status < 400 && productPresent;
+            return new OracleResult(passed ? OracleOutcome.PASS : OracleOutcome.FAIL,
+                    "Independent Juice Shop timing search HTTP check: status=" + status
+                            + ", appleResultPresent=" + productPresent);
+        } catch (Exception unavailable) {
+            return new OracleResult(OracleOutcome.UNKNOWN,
+                    "Juice Shop timing search HTTP oracle unavailable: "
+                            + unavailable.getClass().getSimpleName());
         }
     }
 

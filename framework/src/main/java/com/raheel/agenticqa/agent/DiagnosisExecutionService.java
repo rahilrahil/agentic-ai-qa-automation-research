@@ -43,8 +43,11 @@ public final class DiagnosisExecutionService {
         input.put("stackTrace", evidence.stackTrace());
         input.set("intendedAction", mapper.valueToTree(evidence.intendedAction()));
         input.put("domOrAccessibility", evidence.domOrAccessibility().orElse("[UNAVAILABLE]"));
-        input.put("screenshotPath", evidence.screenshotPath().orElse("[UNAVAILABLE]"));
+        input.put("screenshotAvailable", evidence.screenshotDataUrl().isPresent());
+        input.put("screenshotSha256", evidence.screenshotSha256().orElse("[UNAVAILABLE]"));
+        input.put("screenshotSentToModel", evidence.screenshotDataUrl().isPresent());
         input.put("environmentStatus", evidence.environmentStatus().orElse("[UNAVAILABLE]"));
+        input.set("permittedRunObservations", mapper.valueToTree(evidence.permittedRunObservations()));
         input.set("recentRunHistory", mapper.valueToTree(evidence.recentRunHistory()));
         try {
             Files.writeString(runDirectory.resolve("diagnosis-input.json"),

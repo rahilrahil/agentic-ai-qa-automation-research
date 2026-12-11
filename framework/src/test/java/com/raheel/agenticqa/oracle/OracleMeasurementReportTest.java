@@ -20,7 +20,7 @@ class OracleMeasurementReportTest {
                  "oracle":{"executed":true,"outcome":"UNKNOWN"}}
                 """);
         Files.writeString(root.resolve("run-3.json"), """
-                {"schemaVersion":"pilot-execution-v1","scenarioId":"S-TWO",
+                {"schemaVersion":"pilot-execution-v3","scenarioId":"S-TWO",
                  "oracle":{"executed":false,"outcome":"NOT_EXECUTED"}}
                 """);
 

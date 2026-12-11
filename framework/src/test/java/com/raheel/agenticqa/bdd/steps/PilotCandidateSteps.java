@@ -6,6 +6,8 @@ import com.raheel.agenticqa.agent.DiagnosisExecutionService;
 import com.raheel.agenticqa.agent.DiagnosisOutcome;
 import com.raheel.agenticqa.agent.AiUsageLedger;
 import com.raheel.agenticqa.agent.AiUsageRecord;
+import com.raheel.agenticqa.agent.AiRunMetadata;
+import com.raheel.agenticqa.agent.DiagnosisResult;
 import com.raheel.agenticqa.config.AiConfigurationLoader;
 import com.raheel.agenticqa.config.ConfigLoader;
 import com.raheel.agenticqa.config.FrameworkConfig;
@@ -25,6 +27,7 @@ import com.raheel.agenticqa.oracle.WebDriverIndependentOracleFactory;
 import com.raheel.agenticqa.experiments.ComparisonCondition;
 import com.raheel.agenticqa.experiments.ComparisonConditionPolicy;
 import com.raheel.agenticqa.experiments.ComparisonOrchestrator;
+import com.raheel.agenticqa.experiments.RulesOnlyBaseline;
 import com.raheel.agenticqa.recovery.RecoveryRequest;
 import com.raheel.agenticqa.recovery.ApplicationRecoveryActionFactory;
 import com.raheel.agenticqa.scenarios.registry.IntendedAction;
@@ -35,6 +38,7 @@ import io.cucumber.java.en.When;
 import io.cucumber.java.After;
 import io.cucumber.java.Scenario;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.HasCapabilities;
 
 import java.io.IOException;
 import java.net.HttpURLConnection;
@@ -62,10 +66,23 @@ public final class PilotCandidateSteps {
     private String faultId;
     private Instant scenarioStartedAt;
     private DiagnosisOutcome diagnosisOutcome;
+    private RulesOnlyBaseline.Decision rulesOnlyDecision;
+    private String diagnosisMethod = "NOT_EXECUTED";
+    private AiRunMetadata aiRunMetadata;
+    private com.raheel.agenticqa.config.AiConfiguration aiConfiguration;
+    private ComparisonConditionPolicy effectiveConditionPolicy;
+    private boolean hardStopSignal;
+    private boolean scenarioPermitted;
+    private boolean sandboxVerified;
+    private String sandboxManifestSha256;
     private com.raheel.agenticqa.safety.SafetyDecision safetyDecision;
     private com.raheel.agenticqa.safety.RiskAssessment riskAssessment;
     private com.raheel.agenticqa.recovery.BoundedRecoveryExecutor.RecoveryResult recoveryResult;
     private OracleResult oracleResult;
+    private OracleResult faultValidationResult;
+    private boolean originalAssertionExecuted;
+    private Boolean originalAssertionPassed;
+    private String originalAssertionDescription = "NOT_EXECUTED";
     private boolean resetVerified;
     private PilotExecutionRecord.ApiUsageSnapshot apiUsageSnapshot = PilotExecutionRecord.ApiUsageSnapshot.unavailable();
 
@@ -144,16 +161,28 @@ public final class PilotCandidateSteps {
 
     @When("the OrangeHRM login flow is executed")
     public void orangeLoginFlow() {
-        try { login(ApplicationUnderTest.ORANGE_HRM); }
+        long started = System.nanoTime();
+        var loginPage = new com.raheel.agenticqa.applications.orangehrm.pages.OrangeHrmLoginPage(
+                drivers.current(), config.runtime().readinessTimeoutSeconds());
+        try {
+            loginPage.open(config.application(ApplicationUnderTest.ORANGE_HRM).baseUrl());
+            long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+            boolean ready = loginPage.isReady();
+            recordPilotEvent("PAGE_READINESS", "OrangeHRM login page readiness observation",
+                    Map.of("elapsedMillis", String.valueOf(elapsedMillis), "ready", String.valueOf(ready)));
+            if (!ready) throw new IllegalStateException("OrangeHRM login page controls were not ready");
+        }
         catch (RuntimeException failure) {
-            // The timing candidate is expected to fail before diagnosis. Keep the
-            // step boundary green only for this controlled fault, but persist the
-            // actual failure so a visual login-page stall cannot look like success.
+            // Keep the controlled timing result available to diagnosis and the
+            // post-decision oracle instead of turning it into a lost Cucumber step.
             if (EvidenceContext.current() != null) {
                 EvidenceContext.current().record("CONTROLLED_FLOW_FAILURE",
-                        "OrangeHRM login flow did not reach the authenticated state",
+                        "OrangeHRM login readiness flow failed",
                         Map.of("exception", failure.getClass().getSimpleName(),
-                                "message", String.valueOf(failure.getMessage())));
+                                "message", String.valueOf(failure.getMessage()),
+                                "cucumberStep", EvidenceContext.currentStep() == null
+                                        ? "[UNAVAILABLE]" : EvidenceContext.currentStep(),
+                                "elapsedMillis", String.valueOf(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started))));
             }
         }
     }
@@ -222,29 +251,32 @@ public final class PilotCandidateSteps {
 
     @Then("the independent OrangeHRM service-health outcome is checked")
     public void orangeHealthOracle() {
-        boolean healthy = health(config.application(ApplicationUnderTest.ORANGE_HRM));
-        oracleResult = new OracleResult(healthy ? com.raheel.agenticqa.oracle.OracleOutcome.FAIL
-                : com.raheel.agenticqa.oracle.OracleOutcome.PASS,
-                "Independent OrangeHRM service-health check: expected unavailable=" + !healthy);
-        assertThat(healthy).isFalse();
+        oracleResult = serviceWorkflowOracle(ApplicationUnderTest.ORANGE_HRM);
     }
 
     @Then("the independent Juice Shop service-health outcome is checked")
     public void juiceHealthOracle() {
-        boolean healthy = health(config.application(ApplicationUnderTest.JUICE_SHOP));
-        oracleResult = new OracleResult(healthy ? com.raheel.agenticqa.oracle.OracleOutcome.FAIL
-                : com.raheel.agenticqa.oracle.OracleOutcome.PASS,
-                "Independent Juice Shop service-health check: expected unavailable=" + !healthy);
-        assertThat(healthy).isFalse();
+        oracleResult = serviceWorkflowOracle(ApplicationUnderTest.JUICE_SHOP);
     }
 
     @Then("the independent PetClinic service-health outcome is checked")
     public void petClinicHealthOracle() {
-        boolean healthy = health(config.application(ApplicationUnderTest.SPRING_PET_CLINIC));
-        oracleResult = new OracleResult(healthy ? com.raheel.agenticqa.oracle.OracleOutcome.FAIL
-                : com.raheel.agenticqa.oracle.OracleOutcome.PASS,
-                "Independent PetClinic service-health check: expected unavailable=" + !healthy);
-        assertThat(healthy).isFalse();
+        oracleResult = serviceWorkflowOracle(ApplicationUnderTest.SPRING_PET_CLINIC);
+    }
+
+    /** Separates hidden fault-presence validation from the outcome oracle. */
+    @Then("the hidden fault activation is independently validated")
+    public void validateHiddenFaultActivation() {
+        if (faultValidationResult == null) {
+            faultValidationResult = new com.raheel.agenticqa.oracle.FaultActivationVerifier()
+                    .verify(scenarioId, drivers.current(), config);
+        }
+        recordPilotEvent("FAULT_ACTIVATION_VALIDATION", "Hidden fault activation validation completed",
+                Map.of("outcome", faultValidationResult.outcome().name(),
+                        "evidence", faultValidationResult.evidence()));
+        assertThat(faultValidationResult.outcome())
+                .as("The registered controlled fault must be active before it is counted")
+                .isEqualTo(com.raheel.agenticqa.oracle.OracleOutcome.PASS);
     }
 
     @Then("the independent PetClinic owner-search outcome is checked")
@@ -256,8 +288,24 @@ public final class PilotCandidateSteps {
     @When("the bounded diagnosis and safety decision are recorded")
     public void recordDiagnosisAndSafety() {
         if (scenarioStartedAt == null) scenarioStartedAt = Instant.now();
-        try {
-            var aiConfiguration = new AiConfigurationLoader().load(Path.of("config", "ai.properties"));
+        captureDiagnosisEvidence();
+        // This hidden validator is held in memory until after the diagnosis call;
+        // neither the fault ID nor its result enters the agent evidence stream.
+        faultValidationResult = new com.raheel.agenticqa.oracle.FaultActivationVerifier()
+                .verify(scenarioId, drivers.current(), config);
+        ComparisonCondition condition = comparisonCondition();
+        if (condition == ComparisonCondition.B1) {
+            rulesOnlyDecision = evaluateRulesOnlyBaseline();
+            diagnosisMethod = "RULES";
+            diagnosisOutcome = rulesOnlyDecision.abstained()
+                    ? DiagnosisOutcome.abstained(rulesOnlyDecision.explanation())
+                    : DiagnosisOutcome.diagnosed(new DiagnosisResult(rulesOnlyDecision.cause(),
+                    List.of(), 0, rulesOnlyDecision.explanation()));
+            apiUsageSnapshot = PilotExecutionRecord.ApiUsageSnapshot.unavailable();
+        } else try {
+            aiConfiguration = new AiConfigurationLoader().load(Path.of("config", "ai.properties"));
+            aiRunMetadata = AiRunMetadata.from(aiConfiguration);
+            diagnosisMethod = "AI";
             diagnosisOutcome = new DiagnosisExecutionService(aiConfiguration).diagnose(
                     EvidenceContext.current().directory(),
                     // Keep pilot IDs and fault/category labels out of the agent
@@ -309,17 +357,35 @@ public final class PilotCandidateSteps {
         // threshold to the safety engine; it never freezes the research value.
         // Unknown hard-stop or scenario-permission inputs remain fail-closed.
         var candidateMode = com.raheel.agenticqa.experiments.CandidateThresholdMode.fromSystemProperties();
-        if (!candidateMode.enabled()) {
+        ComparisonConditionPolicy policy = comparisonPolicy(riskAssessment);
+        hardStopSignal = Boolean.parseBoolean(System.getProperty("pilot.hardStop", "true"));
+        scenarioPermitted = Boolean.parseBoolean(System.getProperty("pilot.scenarioPermitted", "false"));
+        if (policy.condition() == ComparisonCondition.B1) {
+            if (!scenarioPermitted) {
+                safetyDecision = new com.raheel.agenticqa.safety.SafetyDecision(false, "scenario-not-permitted",
+                        "B1 rules-only measurement requires explicit scenario permission");
+            } else if (rulesOnlyDecision == null || !rulesOnlyDecision.recoveryPermitted()) {
+                safetyDecision = new com.raheel.agenticqa.safety.SafetyDecision(false,
+                        rulesOnlyDecision == null ? "b1-rule-unavailable" : rulesOnlyDecision.ruleId(),
+                        rulesOnlyDecision == null ? "B1 rule decision is unavailable" : rulesOnlyDecision.explanation());
+            } else {
+                safetyDecision = new com.raheel.agenticqa.safety.SafetyDecision(true,
+                        rulesOnlyDecision.ruleId(), rulesOnlyDecision.explanation());
+            }
+        } else if (!candidateMode.enabled()) {
             safetyDecision = new com.raheel.agenticqa.safety.SafetyDecision(false, "threshold-not-frozen",
                     "Recovery is disabled until the pilot threshold is frozen");
-        } else if (diagnosisOutcome.abstained() || !riskAssessment.evidenceComplete()) {
-            safetyDecision = new com.raheel.agenticqa.safety.SafetyDecision(false, "candidate-input-incomplete",
-                    "Candidate measurement requires a diagnosis and complete risk evidence");
+        } else if (diagnosisOutcome.abstained()) {
+            // Kept distinct from incomplete risk evidence: an unavailable diagnosis (for
+            // example an API 429) is an infrastructure failure, not evidence about the
+            // condition, and must not be read as a measured abstention.
+            safetyDecision = new com.raheel.agenticqa.safety.SafetyDecision(false, "diagnosis-unavailable",
+                    "Candidate measurement requires a diagnosis: " + diagnosisOutcome.abstentionReason());
+        } else if (!riskAssessment.evidenceComplete()) {
+            safetyDecision = new com.raheel.agenticqa.safety.SafetyDecision(false, "risk-evidence-incomplete",
+                    "Candidate measurement requires complete risk evidence");
         } else {
-            ComparisonConditionPolicy policy = comparisonPolicy(riskAssessment);
-            boolean hardStop = Boolean.parseBoolean(System.getProperty("pilot.hardStop", "true"));
-            boolean scenarioPermitted = Boolean.parseBoolean(System.getProperty("pilot.scenarioPermitted", "false"));
-            if (policy.hardStopsActive() && hardStop) {
+            if (policy.hardStopsActive() && hardStopSignal) {
                 safetyDecision = new com.raheel.agenticqa.safety.SafetyDecision(false, "hard-stop",
                         "Comparison policy hard-stop is active");
             } else if (!scenarioPermitted) {
@@ -355,6 +421,65 @@ public final class PilotCandidateSteps {
         }
     }
 
+    private RulesOnlyBaseline.Decision evaluateRulesOnlyBaseline() {
+        var evidence = new com.raheel.agenticqa.evidence.EvidencePackageFactory().fromRun(
+                EvidenceContext.current().directory(),
+                new IntendedAction("application workflow", application.name(),
+                        "complete the requested workflow and observe its outcome"));
+        String error = (evidence.errorMessage() + " " + evidence.failedStep() + " " + evidence.stackTrace())
+                .toLowerCase(java.util.Locale.ROOT);
+        boolean locatorFailure = error.contains("nosuchelementexception")
+                || error.contains("no such element") || error.contains("unable to locate");
+        boolean emptyResult = switch (application) {
+            case ORANGE_HRM -> new com.raheel.agenticqa.applications.orangehrm.pages.EmployeeListPage(
+                    drivers.current(), timeout()).hasEmptyEmployeeList();
+            case JUICE_SHOP -> new com.raheel.agenticqa.applications.juiceshop.pages.JuiceShopHomePage(
+                    drivers.current(), timeout()).productGrid().showsEmptySearchResult();
+            case SPRING_PET_CLINIC -> new com.raheel.agenticqa.applications.petclinic.pages.PetClinicOwnerSearchPage(
+                    drivers.current(), timeout()).hasEmptyOwnerList();
+            default -> false;
+        };
+        boolean uniqueFallback = switch (application) {
+            case ORANGE_HRM -> new com.raheel.agenticqa.applications.orangehrm.pages.EmployeeListPage(
+                    drivers.current(), timeout()).hasUniqueVisibleRulesFallback();
+            case JUICE_SHOP -> new com.raheel.agenticqa.applications.juiceshop.pages.JuiceShopHomePage(
+                    drivers.current(), timeout()).productSearch().hasUniqueVisibleRulesFallback();
+            case SPRING_PET_CLINIC -> new com.raheel.agenticqa.applications.petclinic.pages.PetClinicOwnerSearchPage(
+                    drivers.current(), timeout()).hasUniqueVisibleRulesFallback();
+            default -> false;
+        };
+        return new RulesOnlyBaseline().evaluate(new RulesOnlyBaseline.Signals(
+                health(config.application(application)), emptyResult, locatorFailure, uniqueFallback));
+    }
+
+    private ComparisonCondition comparisonCondition() {
+        return ComparisonCondition.valueOf(System.getProperty("pilot.comparisonCondition", "P")
+                .trim().toUpperCase(java.util.Locale.ROOT).replace('-', '_'));
+    }
+
+    /** Captures the exact browser state before diagnosis or recovery can change it. */
+    private void captureDiagnosisEvidence() {
+        var recorder = EvidenceContext.current();
+        if (recorder == null) return;
+        var capture = new com.raheel.agenticqa.evidence.BrowserEvidenceCapture();
+        try {
+            Path dom = capture.captureDom(drivers.current(), recorder.directory(), "dom-diagnosis.html");
+            recorder.record("DOM_SNAPSHOT", "DOM captured at the diagnosis boundary",
+                    Map.of("path", dom.getFileName().toString(), "phase", "DIAGNOSIS_INPUT"));
+        } catch (RuntimeException unavailable) {
+            recorder.record("DOM_SNAPSHOT_UNAVAILABLE", "DOM could not be captured at the diagnosis boundary",
+                    Map.of("reason", unavailable.getClass().getSimpleName()));
+        }
+        try {
+            Path screenshot = capture.captureScreenshot(drivers.current(), recorder.directory());
+            recorder.record("SCREENSHOT_SNAPSHOT", "Screenshot captured at the diagnosis boundary",
+                    Map.of("path", screenshot.getFileName().toString()));
+        } catch (RuntimeException unavailable) {
+            recorder.record("SCREENSHOT_SNAPSHOT_UNAVAILABLE", "Screenshot could not be captured at the diagnosis boundary",
+                    Map.of("reason", unavailable.getClass().getSimpleName()));
+        }
+    }
+
     /**
      * Re-runs the scenario's original assertion after a permitted recovery.
      * This is deliberately separate from the independent oracle: the assertion
@@ -363,6 +488,9 @@ public final class PilotCandidateSteps {
     @Then("the original assertion is re-run and recorded")
     public void rerunOriginalAssertion() {
         if (recoveryResult == null || !recoveryResult.executed()) {
+            originalAssertionExecuted = false;
+            originalAssertionPassed = null;
+            originalAssertionDescription = "Not re-run because recovery was not executed";
             recordPilotEvent("ORIGINAL_ASSERTION", "Original assertion was not re-run because recovery was not executed",
                     Map.of("executed", "false", "reason", recoveryResult == null ? "recovery-not-recorded" : recoveryResult.reasonCode()));
             return;
@@ -414,6 +542,9 @@ public final class PilotCandidateSteps {
             }
             default -> throw new IllegalStateException("No approved original assertion for " + scenarioId);
         }
+        originalAssertionExecuted = true;
+        originalAssertionPassed = passed;
+        originalAssertionDescription = assertion;
         recordPilotEvent("ORIGINAL_ASSERTION", assertion,
                 Map.of("executed", "true", "passed", String.valueOf(passed)));
         assertThat(passed).as(assertion).isTrue();
@@ -430,9 +561,38 @@ public final class PilotCandidateSteps {
                 System.getProperty("pilot.comparisonCondition", "P").trim().toUpperCase().replace('-', '_'));
         if (condition == ComparisonCondition.B2) {
             Path manifest = Path.of(System.getProperty("pilot.sandboxManifest", "config/sandbox-interlocks.properties"));
-            return new ComparisonOrchestrator().validateB2("pilot", manifest, risk);
+            ComparisonConditionPolicy policy = new ComparisonOrchestrator().validateB2("pilot", manifest, risk, config);
+            sandboxVerified = true;
+            sandboxManifestSha256 = fileSha256(manifest);
+            effectiveConditionPolicy = policy;
+            return policy;
         }
-        return new ComparisonOrchestrator().validate(condition, "pilot", false, risk);
+        ComparisonConditionPolicy policy = new ComparisonOrchestrator().validate(condition, "pilot", false, risk);
+        effectiveConditionPolicy = policy;
+        sandboxVerified = false;
+        sandboxManifestSha256 = null;
+        return policy;
+    }
+
+    private String fileSha256(Path path) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(java.nio.file.Files.readAllBytes(path));
+            return java.util.HexFormat.of().formatHex(digest);
+        } catch (java.io.IOException | java.security.NoSuchAlgorithmException failure) {
+            throw new IllegalStateException("Unable to record non-secret sandbox manifest fingerprint", failure);
+        }
+    }
+
+    private OracleResult serviceWorkflowOracle(ApplicationUnderTest app) {
+        boolean healthy = health(config.application(app));
+        OracleResult result = new OracleResult(healthy
+                ? com.raheel.agenticqa.oracle.OracleOutcome.PASS
+                : com.raheel.agenticqa.oracle.OracleOutcome.FAIL,
+                "Independent post-decision service workflow check: healthy=" + healthy);
+        oracleResult = result;
+        System.out.println("PILOT_ORACLE=" + scenarioId + ":" + result.outcome());
+        return result;
     }
 
     private com.raheel.agenticqa.recovery.BoundedRecoveryExecutor.RecoveryResult executeRecoveryIfPermitted() {
@@ -440,6 +600,9 @@ public final class PilotCandidateSteps {
             return new com.raheel.agenticqa.recovery.BoundedRecoveryExecutor.RecoveryResult(false,
                     safetyDecision == null ? "safety-gate-denied" : safetyDecision.reasonCode(),
                     "Recovery was not attempted");
+        }
+        if (comparisonCondition() == ComparisonCondition.B1) {
+            return executeRulesOnlyRecovery();
         }
         try {
             // Juice Shop's authenticated SPA surface is governed by the
@@ -458,6 +621,38 @@ public final class PilotCandidateSteps {
         } catch (RuntimeException unavailable) {
             return new com.raheel.agenticqa.recovery.BoundedRecoveryExecutor.RecoveryResult(false,
                     "recovery-callback-unavailable", unavailable.getMessage());
+        }
+    }
+
+    /** B1 executes only its own predeclared selector allowlist, without the proposed Safety Gate or AI. */
+    private com.raheel.agenticqa.recovery.BoundedRecoveryExecutor.RecoveryResult executeRulesOnlyRecovery() {
+        var action = new com.raheel.agenticqa.recovery.BoundedRecoveryExecutor();
+        var request = new RecoveryRequest("LOCATOR", application == ApplicationUnderTest.JUICE_SHOP
+                ? "Apple" : "owner search table", "B1 allowlisted locator fallback");
+        com.raheel.agenticqa.recovery.BoundedRecoveryExecutor.RecoveryAction callback = (type, target, wait) -> {
+            if (application == ApplicationUnderTest.JUICE_SHOP) {
+                new com.raheel.agenticqa.applications.juiceshop.pages.JuiceShopHomePage(
+                        drivers.current(), timeout()).productSearch().searchForUsingRulesFallback(target);
+            } else if (application == ApplicationUnderTest.ORANGE_HRM) {
+                var employeeList = new com.raheel.agenticqa.applications.orangehrm.pages.EmployeeListPage(
+                        drivers.current(), timeout());
+                if (!employeeList.hasUniqueVisibleRulesFallback()
+                        || !employeeList.isReady(com.raheel.agenticqa.applications.orangehrm.recovery
+                        .OrangeHrmLocatorRecoveryCallback.APPROVED_VARIANT)) {
+                    throw new IllegalStateException("B1 employee-list fallback is not uniquely visible and ready");
+                }
+            } else if (application == ApplicationUnderTest.SPRING_PET_CLINIC) {
+                new com.raheel.agenticqa.applications.petclinic.pages.PetClinicOwnerSearchPage(
+                        drivers.current(), timeout()).searchAllUsingRulesFallback();
+            } else {
+                throw new IllegalStateException("B1 has no approved locator fallback for " + application);
+            }
+        };
+        try {
+            return action.execute(request, safetyDecision, riskAssessment, callback, false);
+        } catch (RuntimeException unavailable) {
+            return new com.raheel.agenticqa.recovery.BoundedRecoveryExecutor.RecoveryResult(false,
+                    "b1-fallback-failed", unavailable.getClass().getSimpleName() + ": " + unavailable.getMessage());
         }
     }
 
@@ -682,14 +877,89 @@ public final class PilotCandidateSteps {
         try { repeat = Integer.parseInt(repeatValue); }
         catch (NumberFormatException exception) { throw new IllegalStateException("pilot.repeat must be numeric", exception); }
         Instant completed = Instant.now();
-        String status = scenario.isFailed() || !resetOk ? "INCOMPLETE" : "PASSED";
-        String reason = status.equals("INCOMPLETE") ? resetMessage : null;
+        boolean faultValidated = faultValidationResult != null
+                && faultValidationResult.outcome() == com.raheel.agenticqa.oracle.OracleOutcome.PASS;
+        var executionEnvironment = captureExecutionEnvironment();
+        String status = scenario.isFailed() || !resetOk || !faultValidated || executionEnvironment == null
+                ? "INCOMPLETE" : "PASSED";
+        String reason = status.equals("INCOMPLETE")
+                ? (!resetOk ? resetMessage : !faultValidated
+                    ? "Controlled fault activation was not independently verified"
+                    : executionEnvironment == null ? "Browser/toolchain provenance was not captured"
+                    : "Cucumber scenario failed")
+                : null;
+        ComparisonConditionPolicy policy = effectiveConditionPolicy == null
+                ? ComparisonConditionPolicy.forCondition(comparisonCondition()) : effectiveConditionPolicy;
+        var candidateMode = com.raheel.agenticqa.experiments.CandidateThresholdMode.fromSystemProperties();
+        var runtime = config.runtime();
+        var appConfig = config.application(application);
+        String dataset = System.getProperty("pilot.dataset", "UNSPECIFIED");
+        var comparison = new PilotExecutionRecord.ComparisonSnapshot(
+                policy.condition().name(), candidateMode.enabled() ? candidateMode.thresholdPercent() : null,
+                dataset, application.name(), runtime.browser().name(), runtime.headless(), runtime.maximize(),
+                runtime.windowWidth(), runtime.windowHeight(), runtime.readinessTimeoutSeconds(),
+                aiConfiguration == null ? null : aiConfiguration.diagnosisDeadlineSeconds(),
+                aiConfiguration == null ? null : aiConfiguration.requestTimeoutSeconds(),
+                aiConfiguration == null ? null : aiConfiguration.maxTechnicalRetries(),
+                aiConfiguration == null ? null : aiConfiguration.maxResponseBytes(),
+                configurationFingerprint(runtime, appConfig, dataset, config.execution().applications()),
+                sandboxManifestSha256,
+                scenarioPermitted, policy.hardStopsActive(), hardStopSignal,
+                policy.riskGateActive(), policy.confidenceThresholdActive(), sandboxVerified,
+                diagnosisMethod, rulesOnlyDecision == null ? null : rulesOnlyDecision.ruleId(),
+                aiRunMetadata == null ? null : aiRunMetadata.provider(),
+                aiRunMetadata == null ? null : aiRunMetadata.model(),
+                aiRunMetadata == null ? null : aiRunMetadata.reasoningEffort(),
+                aiRunMetadata == null ? null : aiRunMetadata.promptVersion(), executionEnvironment);
         var record = PilotExecutionRecord.fromCucumber(scenarioId, repeat,
                 scenarioStartedAt == null ? completed : scenarioStartedAt, completed,
                 EvidenceContext.current().directory().toString(), status, reason,
-                diagnosisOutcome, riskAssessment, safetyDecision, recoveryResult, oracleResult, resetOk, apiUsageSnapshot);
+                diagnosisOutcome, riskAssessment, safetyDecision, recoveryResult, oracleResult,
+                new PilotExecutionRecord.OriginalAssertionSnapshot(originalAssertionExecuted,
+                        originalAssertionPassed, originalAssertionDescription),
+                faultValidationResult, resetOk, apiUsageSnapshot, comparison);
         Path fullOutput = Path.of(System.getProperty("pilot.fullOutputDirectory", config.runtime().resultDirectory()));
         new PilotExecutionRecordStore().save(fullOutput, record);
+        if (!scenario.isFailed() && resetOk && !faultValidated) {
+            String validationFailure = "Controlled fault was not independently verified; run is incomplete";
+            PilotExecutionGate.fail(validationFailure + ": " + scenarioId);
+            throw new IllegalStateException(validationFailure + ": " + scenarioId);
+        }
+    }
+
+    private com.raheel.agenticqa.core.browser.EnvironmentManifest.RuntimeSnapshot captureExecutionEnvironment() {
+        try {
+            var capabilities = ((HasCapabilities) drivers.current()).getCapabilities();
+            return com.raheel.agenticqa.core.browser.EnvironmentManifest.load().snapshot(capabilities);
+        } catch (RuntimeException unavailable) {
+            return null;
+        }
+    }
+
+    /** Fingerprints only effective non-secret settings so a record is reproducible without leaking credentials. */
+    private String configurationFingerprint(FrameworkConfig.RuntimeConfig runtime,
+                                            FrameworkConfig.ApplicationConfig app, String dataset,
+                                            java.util.Set<ApplicationUnderTest> selectedApplications) {
+        String canonical = String.join("\n",
+                "dataset=" + dataset,
+                "selectedApplications=" + selectedApplications.stream().map(Enum::name).sorted()
+                        .collect(java.util.stream.Collectors.joining(",")),
+                "application=" + application.name(),
+                "baseUrl=" + app.baseUrl(),
+                "healthPath=" + app.healthPath(),
+                "browser=" + runtime.browser(),
+                "headless=" + runtime.headless(),
+                "maximize=" + runtime.maximize(),
+                "window=" + runtime.windowWidth() + "x" + runtime.windowHeight(),
+                "standardTimeoutSeconds=" + runtime.standardTimeoutSeconds(),
+                "readinessTimeoutSeconds=" + runtime.readinessTimeoutSeconds());
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(digest);
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is unavailable", impossible);
+        }
     }
 
     private PilotExecutionRecord.ApiUsageSnapshot toApiUsageSnapshot(AiUsageRecord usage) {

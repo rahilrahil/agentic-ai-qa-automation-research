@@ -12,7 +12,11 @@ public record EnvironmentManifest(
         String browser,
         String chromeVersion,
         String driverVersion,
-        String javaRuntimeVersion
+        String javaRuntimeVersion,
+        String javaTargetRelease,
+        String seleniumVersion,
+        String mavenVersion,
+        String webDriverManagerVersion
 ) {
     public static EnvironmentManifest load() {
         Properties properties = new Properties();
@@ -29,7 +33,30 @@ public record EnvironmentManifest(
                 require(properties, "environment.browser"),
                 require(properties, "environment.chromeVersion"),
                 require(properties, "environment.driverVersion"),
-                require(properties, "environment.javaRuntimeVersion"));
+                require(properties, "environment.javaRuntimeVersion"),
+                require(properties, "environment.javaTargetRelease"),
+                require(properties, "environment.seleniumVersion"),
+                require(properties, "environment.mavenVersion"),
+                require(properties, "environment.webDriverManagerVersion"));
+    }
+
+    /** Captures observed toolchain versions without turning the Java runtime into a hard-stop. */
+    public RuntimeSnapshot snapshot(Capabilities capabilities) {
+        return snapshot(capabilities, System.getProperty("java.runtime.version", "UNKNOWN"));
+    }
+
+    public RuntimeSnapshot snapshot(Capabilities capabilities, String observedJavaRuntimeVersion) {
+        Objects.requireNonNull(capabilities, "capabilities are required");
+        Objects.requireNonNull(observedJavaRuntimeVersion, "observed Java runtime version is required");
+        return new RuntimeSnapshot(
+                observedJavaRuntimeVersion,
+                javaRuntimeVersion,
+                javaTargetRelease,
+                capabilities.getBrowserVersion(),
+                resolvedDriverVersion(capabilities),
+                seleniumVersion,
+                mavenVersion,
+                webDriverManagerVersion);
     }
 
     public void verify(Capabilities capabilities) {
@@ -71,4 +98,13 @@ public record EnvironmentManifest(
         }
         return value.trim();
     }
+
+    public record RuntimeSnapshot(String javaRuntimeVersion,
+                                  String declaredJavaRuntimeVersion,
+                                  String javaTargetRelease,
+                                  String chromeVersion,
+                                  String chromeDriverVersion,
+                                  String seleniumVersion,
+                                  String mavenVersion,
+                                  String webDriverManagerVersion) { }
 }

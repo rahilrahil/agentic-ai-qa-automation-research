@@ -52,6 +52,16 @@ class ConfigLoaderTest {
     }
 
     @Test
+    void appliesOneApplicationSelectionAcrossJavaAndLifecycleEnvironment() {
+        ConfigLoader loader = new ConfigLoader(Map.of("RESEARCH_APPLICATIONS", "ORANGE_HRM,JUICE_SHOP"), Map.of());
+
+        FrameworkConfig config = loader.load();
+
+        assertThat(config.execution().applications())
+                .containsExactlyInAnyOrder(ApplicationUnderTest.ORANGE_HRM, ApplicationUnderTest.JUICE_SHOP);
+    }
+
+    @Test
     void appliesSupportedJavaSystemPropertyOverrides() {
         ConfigLoader loader = new ConfigLoader(Map.of(), Map.of(
                 "runtime.headless", "false",
@@ -91,18 +101,18 @@ class ConfigLoaderTest {
                 applications.orangeHrm.displayName=OrangeHRM
                 applications.orangeHrm.baseUrl=http://localhost:8080/
                 applications.orangeHrm.healthPath=
-                applications.orangeHrm.username=qa_automation
-                applications.orangeHrm.password=QaAutomation#2026
+                applications.orangeHrm.username=fixture-orange-user
+                applications.orangeHrm.password=fixture-orange-password#2026
                 applications.juiceShop.displayName=Juice Shop
                 applications.juiceShop.baseUrl=http://localhost:3000/
                 applications.juiceShop.healthPath=
-                applications.juiceShop.username=admin@juice-sh.op
-                applications.juiceShop.password=admin123
+                applications.juiceShop.username=fixture-juice@example.invalid
+                applications.juiceShop.password=fixture-juice-password
                 applications.springPetClinic.displayName=Spring PetClinic
                 applications.springPetClinic.baseUrl=http://localhost:8090/
                 applications.springPetClinic.healthPath=
-                applications.springPetClinic.username=petclinic
-                applications.springPetClinic.password=petclinic
+                applications.springPetClinic.username=fixture-petclinic-user
+                applications.springPetClinic.password=fixture-petclinic-password
                 scenarioRegister=scenarios/example.yaml
                 """;
 

@@ -29,4 +29,17 @@ class OpenAiResponsesClientPolicyTest {
         assertThat(record).contains("deadline-not-configured");
         assertThat(record).doesNotContain("secret-key");
     }
+
+    @Test
+    void keepsOnlyTheShortProviderErrorCodeToTellQuotaFromRateLimit() {
+        String quota = "{\"error\":{\"message\":\"You exceeded your current quota\",\"type\":\"insufficient_quota\","
+                + "\"code\":\"insufficient_quota\"}}";
+        String rate = "{\"error\":{\"message\":\"Rate limit reached\",\"code\":\"rate_limit_exceeded\"}}";
+
+        assertThat(OpenAiResponsesClient.errorCodeSuffix(quota)).isEqualTo(":insufficient_quota");
+        assertThat(OpenAiResponsesClient.errorCodeSuffix(rate)).isEqualTo(":rate_limit_exceeded");
+        assertThat(OpenAiResponsesClient.errorCodeSuffix("not json")).isEmpty();
+        assertThat(OpenAiResponsesClient.errorCodeSuffix(null)).isEmpty();
+        assertThat(OpenAiResponsesClient.errorCodeSuffix(quota)).doesNotContain("exceeded your");
+    }
 }

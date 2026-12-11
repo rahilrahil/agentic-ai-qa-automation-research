@@ -2,13 +2,87 @@
 
 This document records exactly what this implementation batch completes and what remains blocked by later research stages or supervisor confirmation.
 
-## Study scope change — OrangeHRM withdrawn (9 December 2026)
+## Corrected 360-run matrix execution audit — 11 December 2026
 
-**Supervisor approved.** OrangeHRM Open Source 5.9 is withdrawn from the study. The two confirmed research applications are OWASP Juice Shop 20.3.0 and Spring PetClinic. The 360-entry official comparison dataset is formed by the completed JuiceShop 180-run matrix plus the completed PetClinic 180-run matrix. The OrangeHRM 180-run matrix is cancelled. Decision recorded in `docs/research-decision-register.md` as change-control entry 2026-12-09-DEC-01. `ScenarioMatrix.RESEARCH_APPLICATIONS` must be updated (replace ORANGE_HRM with SPRING_PET_CLINIC) before any held-out execution is started.
+Supervisor approval on 9 December withdrew OrangeHRM. The official study
+applications are OWASP Juice Shop and Spring PetClinic. The corrected comparison
+matrix has now completed in two application-specific directories:
 
-## PetClinic 180-run comparison matrix - 9 December 2026
+- Juice Shop: `artifacts/results/juice-matrix-corrected-20261209` — 180/180
+  checkpoint entries and 180 `pilot-execution-v3` full records.
+- PetClinic: `artifacts/results/petclinic-matrix-180-20261211-run` — 180/180
+  checkpoint entries and 180 `pilot-execution-v3` full records.
 
-**All 180 entries checkpointed and verified.** The PetClinic pilot comparison matrix completed with `180/180` records. All five conditions (P, P_RISK, P_CONFIDENCE, B2, B1) × four thresholds (60, 70, 80, 90) × three scenarios × three repeats are covered; every Cucumber run is marked `PASSED` and all 180 baseline resets are verified.
+Across each directory, all five conditions, four thresholds and three scenario
+IDs are represented. All 360 records have `status=PASSED` and
+`reset.verified=true`. Independent oracle totals are Juice Shop: 112 PASS, 60
+FAIL, 8 UNKNOWN; PetClinic: 60 PASS, 120 FAIL. Combined: 172 PASS, 180 FAIL,
+8 UNKNOWN. A scenario's `PASSED` run status does not imply an oracle PASS.
+
+The exact run-level audit and counts are documented in
+`docs/comparison-matrix-revised-plan.md`. Historical v1 records, OrangeHRM runs
+and standalone readiness/smoke runs are excluded from these 360 records.
+
+Remaining gates are analysis over the accepted 360 records, false-healing
+measurement under its documented definition, a sanitized retrievable supplement,
+and manuscript reconciliation. Earlier sections below remain dated historical
+records and should not override this current audit.
+
+## Corrected 360-record analysis complete — 11 December 2026
+
+`scripts/analyze-comparison-matrix.ps1` ran on a merged copy of both `full/` folders and passed all validation checks (schema v3, unique design cells, run/reset verified, fault validation, oracle executed, four-factor risk evidence, condition provenance). Outputs: `artifacts/comparison-matrix-analysis-v3-corrected.json` and `artifacts/comparison-matrix-supplement-v3-corrected.csv` (no secret-like content found). Manuscript reconciled as `artifacts/final-paper-2026-12-11.docx`; see `docs/paper-correction-register.md`.
+
+| Measure | Result |
+|---|---|
+| Oracle outcomes | 172 PASS / 180 FAIL / 8 UNKNOWN |
+| Oracle PASS by condition (of 72) | P 35, P-RISK 36, P-CONFIDENCE 35, B2 30, B1 36 |
+| Recoveries / false heals | 101 / 0 (all 101 on Juice Shop; none on PetClinic); 100 oracle PASS, 1 oracle UNKNOWN |
+| False-heal 95% upper bound (rule of three) | 3.0% (Juice Shop only) |
+| Cochran's Q | 15.75, df 4, p = 0.0034 |
+| Exact McNemar with Holm | No pair significant; smallest adjusted p = 0.313 |
+| AI records that reached a diagnosis | 121 of 288 (167 stopped with `candidate-input-incomplete`: all 144 PetClinic AI records, 21 Juice Shop B2, 2 Juice Shop P-CONFIDENCE) |
+| AI diagnosis accuracy | 41/121 (33.9%); B1 rules 48/60 (80.0%) |
+| AI confidence | Mean 78.2%, near-saturated (99% or 25–48%); only 1 of 121 gate decisions changes between 60% and 90% |
+
+**Root cause found (11 December 2026):** all 167 undiagnosed AI records have ledger outcome `http-status-429` after two attempts (`artifacts/results/ai-usage.jsonl`). The first 429 is at 15:12:43 PKT on 10 December (23 that day, late in the Juice Shop run); the other 144 cover the entire PetClinic run on 11 December; there was no successful call after 15:12 PKT on 10 December: a persistent block, more consistent with exhausted quota/spend cap than a transient rate limit. The provider error code was not recorded in the affected runs. A later call (11 December 17:24:18 PKT, after the client change; made outside this implementation work) was ledgered as `http-status-429:credit_balance_exhausted`: the account had no credit at that time. This matches the earlier pattern but does not prove it. PetClinic records carry 0 tokens and no cost field is recorded anywhere (`estimatedCostUsd` is empty in the ledger and the 360 records), so charge attribution (e.g. an observed USD 11 charge) can only come from the provider billing dashboard. Credit must be added before any re-run. `candidate-input-incomplete` was a misleading label for an unavailable diagnosis; the runner and analyzer accepted these records as valid. Hardening made: the client now ledgers the sanitized provider error code (e.g. `http-status-429:insufficient_quota`); the reason code is split into `diagnosis-unavailable` and `risk-evidence-incomplete`; the analyzer adds `apiOutcome` to the supplement, reports `aiApiUnavailableRecords`, warns, and refuses with `-RequireAllAiDiagnosed`. Not changed: frozen retry/deadline settings, runner preflight/halt-on-429 (proposed, not implemented). `scripts/test-foundation.ps1`: 101 tests, 0 failures.
+
+**Run-management facts confirmed by the executing agent (11 December 2026):** the 429s were not noticed during the runs and the matrices were not stopped; both runs used `-ContinueOnEntryFailure`, and a 429 still yields a record with `status=PASSED`, so the matrix continued; no API preflight or billing/quota check was made before the PetClinic run; Juice Shop and PetClinic were run one after the other, not in parallel; Juice Shop used `-Resume` (4 entries, then 22 after a PC restart, then 178 complete, then 2 retried cells), PetClinic was a fresh directory; whether another process used the API key at that time is unknown. Exact launch environment: `JAVA_HOME=C:\Users\Raheel.ahmed\.jdks\openjdk-27.0.1.1`, `RESEARCH_APPLICATIONS=JUICE_SHOP` or `SPRING_PET_CLINIC`, then `.\framework\scripts\run-comparison-matrix.ps1 -OutputDirectory <dir> -ReviewMap config/comparison-review-map-180-juice-corrected.properties (or ...-180-petclinic.properties) -Dataset pilot -ScenarioPermitted -HardStop $false -ContinueOnEntryFailure [-Resume]`, with default sandbox manifest, frozen-configuration manifest and effective configuration.
+
+Status: analysis and supplement gates are complete; the manuscript is reconciled but remains an exploratory pilot report. **Open, blocking further claims:** (1) AI-API availability: confirm provider quota/billing, then re-run (root cause is HTTP 429, see above); (2) PetClinic locator scenario passes the oracle in all conditions with no recovery, so it does not discriminate between conditions; (3) B2 at 80/90% on the Juice Shop locator scenario (6 UNKNOWN) is explained by the HTTP 429 outage, not a threshold effect; (4) 4 Juice Shop records (locator P/60% repeats 1-3 and timing P/60% repeat 1, produced 9 December 16:19-16:24 PKT by the initial run process, before JAVA_HOME was set explicitly) record Java 26.0.2.1+1-7 instead of manifest 27.0.1.1+4-22; the timing record is the one with a recovery executed and oracle UNKNOWN; why JDK 26 was selected is unknown; (5) final threshold selection (DEC-10), full-study sample size and re-run policy (DEC-17) are undecided. No retrievable public archive has been created.
+
+## Historical analysis — superseded for the corrected comparison — 9 December 2026
+
+The figures below describe a legacy analysis of the earlier output folders. They are retained as an audit trail only; the current analyzer requires `pilot-execution-v3` fields and the corrected comparison must be rerun before these values can be relied on.
+
+| Metric | Value |
+|---|---|
+| Total entries | 360 (JuiceShop 180 + PetClinic 180) |
+| Oracle PASS | 223 (JuiceShop 103, PetClinic 120) |
+| Oracle FAIL | 120 (60 per application) |
+| Oracle UNKNOWN | 20 (JuiceShop 17, PetClinic 0) |
+| False-healing rate | **0.0% across all 5 conditions** |
+| Diagnosis accuracy (overall) | 72.9% (261/358) |
+| Diagnosis accuracy — LOCATOR_DRIFT | 90.7% (107/118) |
+| Diagnosis accuracy — GENUINE_REGRESSION | 78.3% (94/120) |
+| Diagnosis accuracy — ENVIRONMENT_FAILURE | 50.0% (60/120) |
+
+Full analysis written to `artifacts/comparison-matrix-analysis.json`.
+
+## Existing paper snapshot — corrections pending
+
+`artifacts/final-paper-2026-12-09.docx` is the current draft. It replaced the OrangeHRM scope with Spring PetClinic, but its result tables and method claims still need correction against the revised code and a fresh approved matrix:
+- OrangeHRM references replaced with Spring PetClinic throughout (Future Work, Threats to Validity, power analysis, conclusion).
+- Future Work section 8.1 heading updated: "Final Study — Held-Out Evaluation and Increased Repeats".
+- Threats section updated: cross-application generalizability now supported within the pilot (two architecturally distinct applications completed).
+- Conclusion updated to reflect pilot data collection complete (360 entries, 0% false-healing rate).
+
+## Study scope change — OrangeHRM withdrawn (historical decision record, 9 December 2026)
+
+**Supervisor approved.** OrangeHRM Open Source 5.9 was withdrawn from the study; Juice Shop and Spring PetClinic are the two applications. At the time of this entry, the corrected matrix had not yet run. The later corrected v3 matrix results are documented in the current audit section at the top of this file. Decision recorded in `docs/research-decision-register.md` as change-control entry 2026-12-09-DEC-01.
+
+## Historical PetClinic 180-run comparison matrix - 9 December 2026 (legacy protocol)
+
+**Historical execution completed with 180/180 records.** These `pilot-execution-v1` results predate corrected B1, oracle and provenance requirements. They are retained for audit only and are not accepted as corrected comparison evidence.
 
 | Scenario | ID |
 |---|---|
@@ -24,7 +98,7 @@ Results directory: `artifacts/results/petclinic-matrix-180-rerun-20261209`.
 - `config/comparison-review-map-180-petclinic.properties` — three approved pilot run artifacts from the 2026-12-09 feature audit mapped; two PetClinic scenarios excluded from this 180-run map (TIMING, DAVIS-regression) may be added for a 300-entry full matrix.
 - `scripts/run-comparison-matrix.ps1` — `Push-Location $FrameworkRoot` added around the Maven invocation so the JVM working directory is the framework module root; this resolves relative config paths (`config/framework.local.properties`, result paths) correctly when the script is called from the repository root.
 
-This is the third application-specific 180-run pilot matrix, joining the completed JuiceShop and OrangeHRM sets. PetClinic remains outside `ScenarioMatrix.RESEARCH_APPLICATIONS`; these records are pilot candidate evidence, not part of the official OrangeHRM/Juice Shop 360-entry comparison matrix.
+**Decision recorded 9 December 2026:** Following supervisor approval of OrangeHRM withdrawal (change-control 2026-12-09-DEC-01), PetClinic replaces OrangeHRM as the second research application. The then-existing v1 outputs were classified as historical. Subsequent corrected v3 matrices are documented in the current audit section at the top of this file. `ScenarioMatrix.RESEARCH_APPLICATIONS` was updated to `{JUICE_SHOP, SPRING_PET_CLINIC}`.
 
 ## Spring PetClinic fault infrastructure - 9 December 2026
 

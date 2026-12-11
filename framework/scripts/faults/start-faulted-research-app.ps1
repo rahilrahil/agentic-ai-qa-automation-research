@@ -20,6 +20,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $FrameworkRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $ResearchRoot = Split-Path -Parent $FrameworkRoot
+$LogDirectory = Join-Path $ResearchRoot 'logs'
+New-Item -ItemType Directory -Path $LogDirectory -Force | Out-Null
 $FileSha256 = {
     param([string]$Path)
     $sha = [Security.Cryptography.SHA256]::Create()
@@ -221,7 +223,17 @@ if ($isOrange) {
             -WorkingDirectory $ResearchRoot -LogPrefix 'juice-shop-fault-server-build'
     }
     if (-not (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue)) {
-        Start-Process (Join-Path $ResearchRoot 'runtime\node-v26.8.1\node.exe') -ArgumentList 'build\app.js' -WorkingDirectory $JuiceRoot -WindowStyle Hidden | Out-Null
+        # Detach the faulted Node service from the launching PowerShell console.
+        # Without redirection, closing the launcher can terminate the service and
+        # turn the next matrix entry into an avoidable connection-refused failure.
+        $juiceFaultStdout = Join-Path $LogDirectory 'juice-shop-fault.out.log'
+        $juiceFaultStderr = Join-Path $LogDirectory 'juice-shop-fault.err.log'
+        Start-Process -FilePath (Join-Path $ResearchRoot 'runtime\node-v26.8.1\node.exe') `
+            -ArgumentList 'build\app.js' `
+            -WorkingDirectory $JuiceRoot `
+            -WindowStyle Hidden `
+            -RedirectStandardOutput $juiceFaultStdout `
+            -RedirectStandardError $juiceFaultStderr | Out-Null
     }
     Wait-ResearchPort 3000
     Wait-ResearchHttpEndpoint -Url 'http://localhost:3000/'
@@ -260,8 +272,6 @@ if ($isPetClinic) {
     if ($variantManifest['baselineSha256'] -ne $baselineHash -or $variantManifest['variantSha256'] -ne $actualVariantHash) {
         throw "PetClinic fault variant failed its baseline/hash manifest check: $PetClinicJar"
     }
-    $LogDirectory = Join-Path $ResearchRoot 'logs'
-    New-Item -ItemType Directory -Path $LogDirectory -Force | Out-Null
     if (-not (Get-NetTCPConnection -LocalPort 8090 -State Listen -ErrorAction SilentlyContinue)) {
         Start-Process $Java -ArgumentList @('-jar', $PetClinicJar, '--server.port=8090') `
             -WorkingDirectory (Split-Path -Parent $PetClinicJar) `

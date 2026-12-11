@@ -16,8 +16,18 @@ public record EvidencePackage(
         IntendedAction intendedAction,
         Optional<String> domOrAccessibility,
         Optional<String> screenshotPath,
+        Optional<String> screenshotDataUrl,
+        Optional<String> screenshotSha256,
         Optional<String> environmentStatus,
+        List<String> permittedRunObservations,
         List<String> recentRunHistory
 ) {
+    public EvidencePackage(String failedStep, String errorMessage, String stackTrace,
+                           IntendedAction intendedAction, Optional<String> domOrAccessibility,
+                           Optional<String> screenshotPath, Optional<String> environmentStatus,
+                           List<String> recentRunHistory) {
+        this(failedStep, errorMessage, stackTrace, intendedAction, domOrAccessibility,
+                screenshotPath, Optional.empty(), Optional.empty(), environmentStatus, List.of(), recentRunHistory);
+    }
 }
 

@@ -3,6 +3,7 @@ package com.raheel.agenticqa.experiments;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.raheel.agenticqa.agent.DiagnosisOutcome;
 import com.raheel.agenticqa.agent.DiagnosisResult;
+import com.raheel.agenticqa.core.browser.EnvironmentManifest;
 import com.raheel.agenticqa.oracle.OracleResult;
 import com.raheel.agenticqa.recovery.BoundedRecoveryExecutor;
 import com.raheel.agenticqa.safety.RiskAssessment;
@@ -31,11 +32,14 @@ public record PilotExecutionRecord(
         RiskSnapshot risk,
         SafetySnapshot safety,
         RecoverySnapshot recovery,
+        OriginalAssertionSnapshot originalAssertion,
+        FaultValidationSnapshot faultValidation,
         OracleSnapshot oracle,
         ResetSnapshot reset,
-        ApiUsageSnapshot apiUsage) {
+        ApiUsageSnapshot apiUsage,
+        ComparisonSnapshot comparison) {
 
-    public static final String SCHEMA_VERSION = "pilot-execution-v1";
+    public static final String SCHEMA_VERSION = "pilot-execution-v3";
 
     public PilotExecutionRecord {
         if (!SCHEMA_VERSION.equals(schemaVersion)) throw new IllegalArgumentException("Unsupported record schema");
@@ -45,7 +49,8 @@ public record PilotExecutionRecord(
         if (startedAt == null || completedAt == null) throw new IllegalArgumentException("timestamps are required");
         if (durationMillis < 0) throw new IllegalArgumentException("durationMillis must not be negative");
         if (diagnosis == null || risk == null || safety == null || recovery == null
-                || oracle == null || reset == null || apiUsage == null) {
+                || originalAssertion == null || faultValidation == null || oracle == null || reset == null || apiUsage == null
+                || comparison == null) {
             throw new IllegalArgumentException("All phase snapshots are required; use explicit unavailable values");
         }
     }
@@ -55,7 +60,7 @@ public record PilotExecutionRecord(
                                                      String evidencePath,
                                                      PilotCasePipeline.PilotCaseResult result,
                                                      ApiUsageSnapshot apiUsage) {
-        DiagnosisSnapshot diagnosis = DiagnosisSnapshot.from(result.diagnosis());
+        DiagnosisSnapshot diagnosis = DiagnosisSnapshot.from(result.diagnosis(), "PIPELINE");
         RiskSnapshot risk = RiskSnapshot.from(result.decision() == null ? null : result.decision().reasonCode());
         SafetySnapshot safety = SafetySnapshot.from(result.decision());
         RecoverySnapshot recovery = RecoverySnapshot.from(result.recovery());
@@ -66,7 +71,9 @@ public record PilotExecutionRecord(
         return new PilotExecutionRecord(SCHEMA_VERSION, scenarioId, repeatNumber,
                 result.status().name(), result.status().name().equals("INCOMPLETE") ? result.explanation() : null,
                 startedAt, completedAt, Math.max(0, completedAt.toEpochMilli() - startedAt.toEpochMilli()),
-                evidencePath, diagnosis, risk, safety, recovery, oracle, reset, apiUsage);
+                evidencePath, diagnosis, risk, safety, recovery,
+                OriginalAssertionSnapshot.unavailable(), FaultValidationSnapshot.unavailable(), oracle, reset, apiUsage,
+                ComparisonSnapshot.unspecified());
     }
 
     /** Creates a complete record for the Cucumber boundary when the phase values are explicit. */
@@ -82,7 +89,8 @@ public record PilotExecutionRecord(
                                                      boolean resetVerified) {
         return fromCucumber(scenarioId, repeatNumber, startedAt, completedAt, evidencePath, status,
                 incompleteReason, diagnosisOutcome, riskAssessment, safetyDecision, recoveryResult, oracleResult,
-                resetVerified, ApiUsageSnapshot.unavailable());
+                OriginalAssertionSnapshot.unavailable(), null, resetVerified,
+                ApiUsageSnapshot.unavailable(), ComparisonSnapshot.unspecified());
     }
 
     public static PilotExecutionRecord fromCucumber(String scenarioId, int repeatNumber,
@@ -94,26 +102,32 @@ public record PilotExecutionRecord(
                                                      SafetyDecision safetyDecision,
                                                      BoundedRecoveryExecutor.RecoveryResult recoveryResult,
                                                      OracleResult oracleResult,
+                                                     OriginalAssertionSnapshot originalAssertion,
+                                                     OracleResult faultValidationResult,
                                                      boolean resetVerified,
-                                                     ApiUsageSnapshot apiUsage) {
+                                                     ApiUsageSnapshot apiUsage,
+                                                     ComparisonSnapshot comparison) {
         return new PilotExecutionRecord(SCHEMA_VERSION, scenarioId, repeatNumber, status, incompleteReason,
                 startedAt, completedAt, Math.max(0, completedAt.toEpochMilli() - startedAt.toEpochMilli()),
-                evidencePath, DiagnosisSnapshot.from(diagnosisOutcome), RiskSnapshot.from(riskAssessment),
-                SafetySnapshot.from(safetyDecision), RecoverySnapshot.from(recoveryResult),
+                evidencePath, DiagnosisSnapshot.from(diagnosisOutcome, comparison.diagnosisMethod()),
+                RiskSnapshot.from(riskAssessment), SafetySnapshot.from(safetyDecision), RecoverySnapshot.from(recoveryResult),
+                originalAssertion == null ? OriginalAssertionSnapshot.unavailable() : originalAssertion,
+                FaultValidationSnapshot.from(faultValidationResult),
                 new OracleSnapshot(oracleResult != null, oracleResult == null ? "NOT_EXECUTED" : oracleResult.outcome().name(),
                         oracleResult == null ? "NOT_EXECUTED" : oracleResult.evidence()),
                 new ResetSnapshot(true, resetVerified, resetVerified ? "Baseline reset verified" : "Reset verification failed"),
-                apiUsage == null ? ApiUsageSnapshot.unavailable() : apiUsage);
+                apiUsage == null ? ApiUsageSnapshot.unavailable() : apiUsage, comparison);
     }
 
-    public record DiagnosisSnapshot(boolean executed, String primaryCause, List<String> alternatives,
+    public record DiagnosisSnapshot(boolean executed, String method, String primaryCause, List<String> alternatives,
                                     Integer confidencePercent, String abstentionReason) {
-        static DiagnosisSnapshot from(DiagnosisOutcome outcome) {
-            if (outcome == null) return new DiagnosisSnapshot(false, null, List.of(), null, "NOT_EXECUTED");
-            if (outcome.abstained()) return new DiagnosisSnapshot(true, null, List.of(), null, outcome.abstentionReason());
+        static DiagnosisSnapshot from(DiagnosisOutcome outcome, String method) {
+            if (outcome == null) return new DiagnosisSnapshot(false, method, null, List.of(), null, "NOT_EXECUTED");
+            if (outcome.abstained()) return new DiagnosisSnapshot(true, method, null, List.of(), null, outcome.abstentionReason());
             DiagnosisResult result = outcome.diagnosis().orElseThrow();
-            return new DiagnosisSnapshot(true, result.primaryCause().name(),
-                    result.alternatives().stream().map(Enum::name).toList(), result.confidencePercent(), null);
+            Integer confidence = "RULES".equals(method) ? null : result.confidencePercent();
+            return new DiagnosisSnapshot(true, method, result.primaryCause().name(),
+                    result.alternatives().stream().map(Enum::name).toList(), confidence, null);
         }
     }
 
@@ -146,6 +160,43 @@ public record PilotExecutionRecord(
     }
 
     public record OracleSnapshot(boolean executed, String outcome, String evidence) { }
+
+    public record OriginalAssertionSnapshot(boolean executed, Boolean passed, String description) {
+        static OriginalAssertionSnapshot unavailable() {
+            return new OriginalAssertionSnapshot(false, null, "NOT_EXECUTED");
+        }
+    }
+
+    public record FaultValidationSnapshot(boolean executed, String outcome, String evidence) {
+        static FaultValidationSnapshot unavailable() {
+            return new FaultValidationSnapshot(false, "NOT_EXECUTED", "NOT_EXECUTED");
+        }
+        static FaultValidationSnapshot from(OracleResult result) {
+            return result == null ? unavailable()
+                    : new FaultValidationSnapshot(true, result.outcome().name(), result.evidence());
+        }
+    }
+
+    public record ComparisonSnapshot(String condition, Integer thresholdPercent, String dataset,
+                                    String application, String browser, boolean headless,
+                                    boolean maximize, Integer windowWidth, Integer windowHeight,
+                                    Integer readinessTimeoutSeconds, Integer diagnosisDeadlineSeconds,
+                                    Integer diagnosisRequestTimeoutSeconds, Integer maxTechnicalRetries,
+                                    Integer maxResponseBytes,
+                                    String effectiveConfigSha256,
+                                    String sandboxManifestSha256,
+                                    boolean scenarioPermitted, boolean hardStopsPolicyActive,
+                                    boolean hardStopEventPresent, boolean riskGateActive,
+                                    boolean confidenceThresholdActive, boolean sandboxVerified,
+                                    String diagnosisMethod, String b1RuleId,
+                                    String aiProvider, String aiModel, String reasoningEffort,
+                                    String promptVersion, EnvironmentManifest.RuntimeSnapshot environment) {
+        static ComparisonSnapshot unspecified() {
+            return new ComparisonSnapshot("UNSPECIFIED", null, null, null, null,
+                    false, false, null, null, null, null, null, null, null, null, null,
+                    false, false, false, false, false, false, "PIPELINE", null, null, null, null, null, null);
+        }
+    }
 
     public record ResetSnapshot(boolean attempted, boolean verified, String explanation) { }
 

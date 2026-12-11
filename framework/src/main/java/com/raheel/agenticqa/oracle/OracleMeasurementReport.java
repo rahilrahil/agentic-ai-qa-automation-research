@@ -12,15 +12,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
  * Builds an auditable oracle-outcome report from executed pilot records.
- * Only records with schemaVersion {@code pilot-execution-v1} are included;
+ * Only recognized pilot record schemas are included;
  * planning files and other JSON artefacts cannot silently change denominators.
  */
 public final class OracleMeasurementReport {
-    private static final String PILOT_SCHEMA = "pilot-execution-v1";
+    private static final Set<String> PILOT_SCHEMAS = Set.of("pilot-execution-v1", "pilot-execution-v3");
     private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
 
     public Report summarize(Path recordsRoot) {
@@ -62,7 +63,7 @@ public final class OracleMeasurementReport {
     private java.util.Optional<Run> readPilotRecord(Path path) {
         try {
             JsonNode root = mapper.readTree(path.toFile());
-            if (!PILOT_SCHEMA.equals(root.path("schemaVersion").asText())) return java.util.Optional.empty();
+            if (!PILOT_SCHEMAS.contains(root.path("schemaVersion").asText())) return java.util.Optional.empty();
             String scenario = root.path("scenarioId").asText("").trim();
             if (scenario.isEmpty()) throw new IllegalStateException("Pilot record has no scenarioId: " + path);
             JsonNode oracle = root.path("oracle");

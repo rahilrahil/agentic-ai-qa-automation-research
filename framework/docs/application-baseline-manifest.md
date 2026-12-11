@@ -29,7 +29,7 @@ The root scripts are the controlled interface for selected services:
 .\stop-research-apps.ps1
 ```
 
-The selection is controlled only by `execution.applications` in `framework/src/main/resources/framework.properties`. The UI smoke script starts selected applications, waits for readiness and stops them unless instructed otherwise.
+The default selection is controlled by `execution.applications` in `framework/src/main/resources/framework.properties`. A temporary `RESEARCH_APPLICATIONS` environment override can select the same supported application IDs for both Java and PowerShell lifecycle operations. The UI smoke script starts selected applications, waits for readiness and stops them unless instructed otherwise.
 
 `restore-research-app-baselines.ps1 -Mode Prepare` verifies that selected application repositories are clean and at their recorded tags. `-Mode Restore` resets only that already-verified baseline suite back to the tag, removes Juice Shop's run-created `logs` and `data` files, and verifies a clean working tree.
 

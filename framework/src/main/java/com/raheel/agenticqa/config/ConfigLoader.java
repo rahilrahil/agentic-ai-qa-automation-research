@@ -76,6 +76,11 @@ public final class ConfigLoader {
         Properties properties = readClasspath(DEFAULT_RESOURCE);
         loadLocalConfiguration(properties);
 
+        String selectedApplications = environment.get("RESEARCH_APPLICATIONS");
+        if (selectedApplications != null && !selectedApplications.isBlank()) {
+            properties.setProperty("execution.applications", selectedApplications.trim());
+        }
+
         // Matching -D keys provide controlled overrides without modifying the source file.
         for (String key : OVERRIDABLE_KEYS) {
             String override = systemProperties.get(key);
@@ -156,8 +161,8 @@ public final class ConfigLoader {
                 require(source, prefix + ".displayName"),
                 require(source, prefix + ".baseUrl"),
                 optional(source, prefix + ".healthPath"),
-                require(source, prefix + ".username"),
-                require(source, prefix + ".password"));
+                optional(source, prefix + ".username"),
+                optional(source, prefix + ".password"));
     }
 
     private FrameworkConfig applyEnvironmentOverrides(FrameworkConfig source) {

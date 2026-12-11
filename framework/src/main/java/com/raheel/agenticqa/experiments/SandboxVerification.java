@@ -1,5 +1,7 @@
 package com.raheel.agenticqa.experiments;
 
+import com.raheel.agenticqa.config.FrameworkConfig;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -26,6 +28,33 @@ public final class SandboxVerification {
             return Result.denied("sandbox manifest does not prove local isolation and emergency interlocks");
         }
         return new Result(true, "Explicit local sandbox and platform emergency interlocks verified");
+    }
+
+    /** Also proves every selected application URL stays on the local machine for live B2 runs. */
+    public Result verify(Path manifestPath, FrameworkConfig config) {
+        Result manifest = verify(manifestPath);
+        if (!manifest.verified()) return manifest;
+        if (config == null) return Result.denied("effective application configuration is unavailable");
+        for (var selected : config.execution().applications()) {
+            var app = config.application(selected);
+            if (!isLoopback(app.baseUrl()) || (!app.healthPath().isBlank()
+                    && !isLoopback(app.baseUrl() + app.healthPath()))) {
+                return Result.denied("B2 selected application is not confined to a loopback URL");
+            }
+        }
+        return new Result(true, "Sandbox interlocks verified and selected application URLs are loopback-only");
+    }
+
+    private boolean isLoopback(String rawUrl) {
+        try {
+            String host = java.net.URI.create(rawUrl).getHost();
+            if (host == null) return false;
+            String normalized = host.toLowerCase(java.util.Locale.ROOT);
+            return normalized.equals("localhost") || normalized.equals("127.0.0.1")
+                    || normalized.equals("::1") || normalized.equals("[::1]");
+        } catch (RuntimeException invalid) {
+            return false;
+        }
     }
 
     public record Result(boolean verified, String explanation) {

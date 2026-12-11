@@ -115,7 +115,7 @@ public final class OpenAiResponsesClient {
                 if (response.statusCode() < 200 || response.statusCode() >= 300
                         || response.body().length() > configuration.maxResponseBytes()) {
                     record(configuration, startedAt, attempts, false, inputTokens, outputTokens, reasoningTokens,
-                            "http-status-" + response.statusCode());
+                            "http-status-" + response.statusCode() + errorCodeSuffix(response.body()));
                     return SafeDiagnosisParser.ParseResult.abstained("AI response was unavailable or exceeded the limit");
                 }
                 Usage usage = usage(response.body());
@@ -173,7 +173,7 @@ public final class OpenAiResponsesClient {
                 String body = stream == null ? "" : new String(stream.readAllBytes(), StandardCharsets.UTF_8);
                 if (status < 200 || status >= 300 || body.length() > configuration.maxResponseBytes()) {
                     record(configuration, startedAt, attempts + 1, false, 0, 0, 0,
-                            "fallback-http-status-" + status);
+                            "fallback-http-status-" + status + errorCodeSuffix(body));
                     return SafeDiagnosisParser.ParseResult.abstained("AI response was unavailable or exceeded the limit");
                 }
                 SafeDiagnosisParser.ParseResult result = parser.parse(extractModelJson(body));
@@ -189,6 +189,20 @@ public final class OpenAiResponsesClient {
         } finally {
             if (connection != null) connection.disconnect();
         }
+    }
+
+    private static final java.util.regex.Pattern ERROR_CODE =
+            java.util.regex.Pattern.compile("\"code\"\\s*:\\s*\"([a-z0-9_]{1,40})\"");
+
+    /**
+     * A 429 is either a transient rate limit or exhausted quota, and only the provider's error
+     * code tells them apart. Only that short lowercase code is kept: never the body or any
+     * request content, so the ledger cannot leak credentials or evidence.
+     */
+    static String errorCodeSuffix(String responseBody) {
+        if (responseBody == null) return "";
+        java.util.regex.Matcher matcher = ERROR_CODE.matcher(responseBody);
+        return matcher.find() ? ":" + matcher.group(1) : "";
     }
 
     private void record(AiConfiguration configuration, Instant startedAt, int attempts, boolean deadlineExceeded,

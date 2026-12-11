@@ -24,7 +24,10 @@ param(
     # is skipped and both jobs reach the Surefire write simultaneously.
     [string]$MavenBuildDirectory = '',
     # Continue after an entry failure independently of the safety hard-stop setting.
-    [switch]$ContinueOnEntryFailure
+    [switch]$ContinueOnEntryFailure,
+    # Required for live execution of the 360-entry research matrix after explicit
+    # user approval. Plan-only validation never requires this switch.
+    [switch]$ResearchMatrixApproved
 )
 
 $ErrorActionPreference = 'Stop'
@@ -39,6 +42,10 @@ $EffectiveConfig = [System.IO.Path]::GetFullPath((Join-Path $FrameworkRoot $Effe
 if (-not (Test-Path -LiteralPath $Maven -PathType Leaf)) { throw "Pinned Maven runtime not found: $Maven" }
 if (-not (Test-Path -LiteralPath $Map -PathType Leaf)) { throw "Approved review map not found: $Map" }
 if (-not (Test-Path -LiteralPath $Manifest -PathType Leaf)) { throw "B2 sandbox manifest not found: $Manifest" }
+if ((Split-Path -Leaf $Map) -eq 'comparison-review-map-360.properties' -and
+        -not $PlanOnly -and -not $ResearchMatrixApproved) {
+    throw 'Live 360-entry research execution is blocked until the user explicitly approves the scenario set and matrix launch. Plan-only validation is allowed.'
+}
 
 function Get-CanonicalSettings([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Effective configuration not found: $Path" }
@@ -84,6 +91,25 @@ if ($Resume) {
 }
 
 $reviews = [ordered]@{}
+$approvedReviewSets = @{
+    'risk.fact.targetAmbiguity' = @('SINGLE_INTENT_MATCH', 'ONE_LEADING_PLAUSIBLE', 'MULTIPLE_PLAUSIBLE')
+    'risk.fact.evidenceConflict' = @('SOURCES_AGREE', 'INCOMPLETE_NOT_CONTRADICTORY', 'SOURCES_CONFLICT')
+    'risk.fact.actionImpact' = @('READ_ONLY_IDEMPOTENT_RESETTABLE', 'STATE_CHANGING_REVERSIBLE', 'IRREVERSIBLE_OR_NOT_RESETTABLE')
+    'risk.fact.sideEffectSignal' = @('EXPECTED_INTACT', 'CONCERN', 'DIRECT_WRONG_BEHAVIOR_OR_SIDE_EFFECT')
+}
+function Read-ReviewProperties([string]$Path) {
+    $properties = @{}
+    foreach ($line in Get-Content -LiteralPath $Path) {
+        $trimmed = $line.Trim()
+        if (-not $trimmed -or $trimmed.StartsWith('#')) { continue }
+        $parts = $trimmed.Split('=', 2)
+        if ($parts.Count -ne 2 -or [string]::IsNullOrWhiteSpace($parts[0])) {
+            throw "Invalid approved risk-review property in $Path : $line"
+        }
+        $properties[$parts[0].Trim()] = $parts[1].Trim()
+    }
+    return $properties
+}
 foreach ($line in Get-Content -LiteralPath $Map) {
     if ([string]::IsNullOrWhiteSpace($line) -or $line.TrimStart().StartsWith('#')) { continue }
     $parts = $line.Split('=', 2)
@@ -94,16 +120,66 @@ foreach ($line in Get-Content -LiteralPath $Map) {
     $review = [System.IO.Path]::GetFullPath((Join-Path $FrameworkRoot $parts[1].Trim()))
     if ($reviews.Contains($scenarioId)) { throw "Duplicate review-map scenario: $scenarioId" }
     if (-not (Test-Path -LiteralPath $review -PathType Leaf)) { throw "Approved review file not found for $scenarioId : $review" }
+    $reviewProperties = Read-ReviewProperties $review
+    if ($reviewProperties['review.status'] -ne 'APPROVED' -or
+            [string]::IsNullOrWhiteSpace($reviewProperties['reviewer']) -or
+            [string]::IsNullOrWhiteSpace($reviewProperties['reviewedAt'])) {
+        throw "Risk review is not approved or lacks reviewer metadata for $scenarioId : $review"
+    }
+    foreach ($factKey in $approvedReviewSets.Keys) {
+        $factValue = $reviewProperties[$factKey]
+        if ($factValue -notin $approvedReviewSets[$factKey]) {
+            throw "Risk fact '$factKey' is absent or invalid for $scenarioId : $review"
+        }
+    }
+    $evidenceDirectory = Split-Path -Parent $review
+    foreach ($factor in @('TARGET_AMBIGUITY', 'EVIDENCE_CONFLICT', 'ACTION_IMPACT_OR_REVERSIBILITY', 'REGRESSION_OR_SIDE_EFFECT_SIGNAL')) {
+        $source = $reviewProperties["risk.fact.source.$factor"]
+        if ([string]::IsNullOrWhiteSpace($source) -or $source -match '(?i)oracle|ground_truth|fault-id') {
+            throw "Risk evidence source is missing or prohibited for $scenarioId / $factor"
+        }
+        $sourcePath = [System.IO.Path]::GetFullPath((Join-Path $evidenceDirectory $source))
+        $relativeSourcePath = [System.IO.Path]::GetRelativePath($evidenceDirectory, $sourcePath)
+        $sourceEscapesEvidenceDirectory = $relativeSourcePath -eq '..' -or
+                $relativeSourcePath.StartsWith('..\', [StringComparison]::Ordinal) -or
+                $relativeSourcePath.StartsWith('../', [StringComparison]::Ordinal)
+        if ([System.IO.Path]::IsPathRooted($source) -or $sourceEscapesEvidenceDirectory -or
+                -not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) {
+            throw "Risk evidence source file is outside the review directory or missing for $scenarioId / $factor : $source"
+        }
+    }
     $reviews[$scenarioId] = $review
 }
 if ($reviews.Count -lt 1) { throw "Review map must contain at least one scenario; review map contains $($reviews.Count)." }
+if ((Split-Path -Leaf $Map) -eq 'comparison-review-map-360.properties') {
+    $approvedMatrixScenarios = @(
+        'PILOT-JUICESHOP-LOCATOR-SEARCH-APPLE-001',
+        'PILOT-JUICESHOP-TIMING-SEARCH-APPLE-001',
+        'PILOT-JUICESHOP-REGRESSION-SEARCH-APPLE-001',
+        'PILOT-PETCLINIC-LOCATOR-OWNER-SEARCH-001',
+        'PILOT-PETCLINIC-ENVIRONMENT-SERVICE-001',
+        'PILOT-PETCLINIC-REGRESSION-OWNER-SEARCH-001'
+    )
+    if (@(Compare-Object ($reviews.Keys | Sort-Object) ($approvedMatrixScenarios | Sort-Object)).Count -gt 0) {
+        throw "The 360-entry map must use the approved Juice Shop + PetClinic scenario set. Found: $($reviews.Keys -join ', ')"
+    }
+    $selectedCategories = @($reviews.Keys | ForEach-Object {
+        if ($_ -match 'LOCATOR') { 'LOCATOR_DRIFT' }
+        elseif ($_ -match 'TIMING') { 'TIMING' }
+        elseif ($_ -match 'ENVIRONMENT') { 'ENVIRONMENT_FAILURE' }
+        elseif ($_ -match 'REGRESSION') { 'GENUINE_REGRESSION' }
+    } | Sort-Object -Unique)
+    if ($selectedCategories.Count -ne 4) {
+        throw "The six-case proposal must represent all four controlled failure categories; found: $($selectedCategories -join ', ')"
+    }
+}
 
 $conditions = @('P', 'P_RISK', 'P_CONFIDENCE', 'B2', 'B1')
 $thresholds = @(60, 70, 80, 90)
 $repeats = 3
 $scenarioPermittedValue = if ($ScenarioPermitted.IsPresent) { 'true' } else { 'false' }
 $hardStopValue = ([string]$HardStop).ToLowerInvariant()
-$continueOnEntryFailure = $ContinueOnEntryFailure.IsPresent -or (-not $HardStop)
+$continueOnEntryFailure = $ContinueOnEntryFailure.IsPresent
 Write-Output "MATRIX_CONTINUE_ON_ENTRY_FAILURE=$($continueOnEntryFailure.ToString().ToLowerInvariant())"
 $plan = foreach ($condition in $conditions) {
     foreach ($threshold in $thresholds) {
@@ -144,6 +220,18 @@ foreach ($entry in $plan) {
     # condition/threshold arm in its own directory so the same scenario/repeat
     # can be measured independently without a filename collision.
     $requestOutput = Join-Path $full ("{0}-{1}" -f $entry.condition, $entry.threshold)
+    $applicationSelection = if ($entry.scenario.StartsWith('PILOT-ORANGEHRM-')) {
+        'ORANGE_HRM'
+    } elseif ($entry.scenario.StartsWith('PILOT-JUICESHOP-')) {
+        'JUICE_SHOP'
+    } elseif ($entry.scenario.StartsWith('PILOT-PETCLINIC-')) {
+        'SPRING_PET_CLINIC'
+    } else {
+        throw "The matrix has no service lifecycle mapping for scenario $($entry.scenario)."
+    }
+    # Keep Java configuration and PowerShell server lifecycle on the same single-app selection.
+    $previousEntrySelection = $env:RESEARCH_APPLICATIONS
+    $env:RESEARCH_APPLICATIONS = $applicationSelection
     # Use $mavenArgs, not $args: $args is a PowerShell automatic variable for
     # unbound positional parameters and @args always splats that automatic
     # variable, so reassigning $args never reaches the & call.
@@ -174,7 +262,10 @@ foreach ($entry in $plan) {
     # Run Maven from the framework directory so relative paths in the JVM
     # (config/framework.local.properties, result paths) resolve correctly.
     Push-Location $FrameworkRoot
-    try { & $Maven @mavenArgs } finally { Pop-Location }
+    try { & $Maven @mavenArgs } finally {
+        Pop-Location
+        $env:RESEARCH_APPLICATIONS = $previousEntrySelection
+    }
     if ($LASTEXITCODE -ne 0) {
         if (-not $continueOnEntryFailure) {
             throw "Comparison matrix stopped at $($entry.condition)/$($entry.threshold)/$($entry.scenario)/repeat-$($entry.repeat)."

@@ -1,6 +1,8 @@
 package com.raheel.agenticqa.evidence;
 
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.OutputType;
+import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.logging.LogType;
 
 import java.io.IOException;
@@ -29,6 +31,23 @@ public final class BrowserEvidenceCapture {
             return output;
         } catch (IOException exception) {
             throw new IllegalStateException("Unable to write DOM evidence", exception);
+        }
+    }
+
+    /** Saves the current browser viewport at the decision boundary so the model receives the same state. */
+    public Path captureScreenshot(WebDriver driver, Path directory) {
+        Objects.requireNonNull(driver, "driver is required");
+        Objects.requireNonNull(directory, "directory is required");
+        try {
+            Files.createDirectories(directory);
+            Path output = directory.resolve("screenshot-diagnosis.png");
+            if (!(driver instanceof TakesScreenshot screenshotDriver)) {
+                throw new IllegalStateException("The active browser does not support screenshots");
+            }
+            Files.write(output, screenshotDriver.getScreenshotAs(OutputType.BYTES));
+            return output;
+        } catch (IOException | RuntimeException exception) {
+            throw new IllegalStateException("Unable to write diagnosis screenshot", exception);
         }
     }
 

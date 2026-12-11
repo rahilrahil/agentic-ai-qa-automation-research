@@ -40,7 +40,7 @@ class LivePilotExecutionServiceDetailedTest {
         assertThat(run.persistedRepeatCount()).isEqualTo(5);
         assertThat(Files.list(detailed).count()).isEqualTo(5);
         assertThat(Files.list(detailed).allMatch(path -> {
-            try { return Files.readString(path).contains("pilot-execution-v1"); }
+            try { return Files.readString(path).contains("pilot-execution-v3"); }
             catch (Exception exception) { return false; }
         })).isTrue();
     }

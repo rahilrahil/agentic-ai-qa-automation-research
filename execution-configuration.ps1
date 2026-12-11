@@ -10,14 +10,16 @@ function Get-SelectedResearchApplications {
         throw "Master framework configuration was not found: $MasterConfigPath"
     }
 
-    $selectionLine = Get-Content -LiteralPath $MasterConfigPath |
-        Where-Object { $_ -match '^\s*execution\.applications\s*=' } |
-        Select-Object -First 1
-    if ($null -eq $selectionLine) {
-        throw "execution.applications is required in $MasterConfigPath"
+    $rawSelection = $env:RESEARCH_APPLICATIONS
+    if ([string]::IsNullOrWhiteSpace($rawSelection)) {
+        $selectionLine = Get-Content -LiteralPath $MasterConfigPath |
+            Where-Object { $_ -match '^\s*execution\.applications\s*=' } |
+            Select-Object -First 1
+        if ($null -eq $selectionLine) {
+            throw "execution.applications is required in $MasterConfigPath"
+        }
+        $rawSelection = ($selectionLine -split '=', 2)[1].Trim()
     }
-
-    $rawSelection = ($selectionLine -split '=', 2)[1].Trim()
     if ([string]::IsNullOrWhiteSpace($rawSelection)) {
         throw 'execution.applications must select at least one application.'
     }

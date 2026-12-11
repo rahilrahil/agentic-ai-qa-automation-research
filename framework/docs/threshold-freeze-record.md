@@ -3,9 +3,11 @@
 **Freeze date:** 8 December 2026  
 **Frozen threshold:** 70%  
 **Frozen by:** Raheel Ahmed  
-**Evidence basis:** 180-run Juice Shop comparison matrix (`matrix-parallel-2026-12-05T20-40-25`)
+**Evidence basis:** historical 180-run Juice Shop comparison matrix (`matrix-parallel-2026-12-05T20-40-25`)
 
 ---
+
+> **Current applicability note — 9 December 2026:** The 70% freeze below is a historical decision based on legacy `pilot-execution-v1` records. Those records do not satisfy the corrected comparison requirements. Do not report 70% as validated for the corrected study until the approved 360-run candidate matrix is analyzed and the decision record is updated.
 
 ## Threshold selection evidence
 
@@ -57,7 +59,7 @@ by the matrix evidence.
 pilot.thresholdCandidate = 70
 ```
 
-This value is now frozen for use in held-out evaluation. It must not change without a formal
+This value was frozen for the earlier study design. Its use for the corrected study is pending revalidation against the approved 360-run matrix. Any change to the historical record must still follow a formal
 change-control entry in `docs/research-decision-register.md`. Any held-out run with a
 different threshold value would invalidate the held-out separation.
 
@@ -80,7 +82,7 @@ conditions to permit a recovery action.
 
 | Stage | Impact |
 |---|---|
-| Held-out evaluation | Now unblocked (threshold frozen; requires final study environment) |
-| DEC-10 in research-decision-register.md | Updated from pending to frozen at 70% |
+| Corrected pilot | Pending explicit researcher approval and valid 360-run execution |
+| DEC-10 in research-decision-register.md | Historical 70% freeze; revalidate before corrected-study use |
 | Statistical reporting | Threshold freeze date and basis recorded here; paper must cite this document |
-| Final study | Sensitivity analysis over 70 and 80 recommended in future work section |
+| Final threshold | Select from corrected candidate data; no corrected-study value currently claimed |

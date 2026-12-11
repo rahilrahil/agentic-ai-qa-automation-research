@@ -28,7 +28,7 @@ class PilotExecutionRecordStoreTest {
 
         Path saved = new PilotExecutionRecordStore().save(temporaryDirectory, record);
         assertThat(saved).exists();
-        assertThat(Files.readString(saved)).contains("pilot-execution-v1", "evidence-unavailable", "NOT_CAPTURED");
+        assertThat(Files.readString(saved)).contains("pilot-execution-v3", "evidence-unavailable", "NOT_CAPTURED");
         // A second save overwrites the file: the checkpoint mechanism guarantees only
         // incomplete entries are re-run, so an existing file is from a failed prior run.
         Path overwritten = new PilotExecutionRecordStore().save(temporaryDirectory, record);

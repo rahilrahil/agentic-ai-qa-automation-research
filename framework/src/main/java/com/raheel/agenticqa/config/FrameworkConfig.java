@@ -132,8 +132,16 @@ public record FrameworkConfig(
                 throw new IllegalArgumentException("baseUrl must be an absolute HTTP(S) URL");
             }
             healthPath = healthPath == null ? "" : healthPath;
-            requireText(username, "username");
-            requireText(password, "password");
+            // Some applications (for example local PetClinic) require no login.
+            // Keep empty credentials valid in configuration; Credentials rejects
+            // them if an authenticated workflow actually attempts to use them.
+            boolean usernameMissing = username == null || username.isBlank();
+            boolean passwordMissing = password == null || password.isBlank();
+            if (usernameMissing != passwordMissing) {
+                throw new IllegalArgumentException("username and password must both be provided or both be empty");
+            }
+            username = username == null ? "" : username;
+            password = password == null ? "" : password;
         }
 
         public ApplicationConfig withBaseUrl(String override) {
