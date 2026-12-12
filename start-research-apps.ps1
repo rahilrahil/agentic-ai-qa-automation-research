@@ -1,3 +1,8 @@
+param(
+    # Recompile generated SPA assets only after resetting a frontend locator fault.
+    [switch]$RebuildJuiceShopFrontend
+)
+
 $ErrorActionPreference = 'Stop'
 
 $ResearchRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -7,6 +12,9 @@ $SelectedApplications = Get-SelectedResearchApplications -MasterConfigPath $Defa
 $LogDirectory = Join-Path $ResearchRoot 'logs'
 New-Item -ItemType Directory -Path $LogDirectory -Force | Out-Null
 
+if ($RebuildJuiceShopFrontend -and $SelectedApplications -notcontains 'JUICE_SHOP') {
+    throw 'Juice Shop frontend rebuild requested, but JUICE_SHOP is not selected.'
+}
 function Test-ResearchPort {
     param([int]$Port)
 
@@ -25,6 +33,10 @@ function Test-ResearchPort {
     finally {
         $Client.Dispose()
     }
+}
+
+if ($RebuildJuiceShopFrontend -and (Test-ResearchPort -Port 3000)) {
+    throw 'Juice Shop must be stopped before rebuilding its baseline frontend bundle.'
 }
 
 function Wait-ResearchPort {
@@ -129,10 +141,30 @@ if ($SelectedApplications -contains 'SPRING_PET_CLINIC' -and -not (Test-Research
 }
 
 if ($SelectedApplications -contains 'JUICE_SHOP' -and -not (Test-ResearchPort 3000)) {
-    # Rebuild the tracked TypeScript server so a controlled source variant is what
-    # the launched Node process actually executes; baseline starts rebuild too.
+    # Rebuild generated frontend assets only after a locator fault has been
+    # reset; an ordinary server restart does not need a costly SPA compilation.
     $Npm = Join-Path $ResearchRoot 'runtime\node-v26.8.1\npm.cmd'
+    $JuiceRoot = Join-Path $ResearchRoot 'applications\juice-shop-20.3.0'
     if (Test-Path -LiteralPath $Npm) {
+        if ($RebuildJuiceShopFrontend) {
+            $frontendStdout = Join-Path $LogDirectory 'juice-shop-baseline-frontend-build.out.log'
+            $frontendStderr = Join-Path $LogDirectory 'juice-shop-baseline-frontend-build.err.log'
+            $frontendBuild = Start-Process -FilePath $Npm `
+                -ArgumentList @('run', 'build:frontend', '--silent', '--prefix', $JuiceRoot) `
+                -WorkingDirectory $ResearchRoot `
+                -WindowStyle Hidden `
+                -RedirectStandardOutput $frontendStdout `
+                -RedirectStandardError $frontendStderr `
+                -PassThru
+            if (-not $frontendBuild.WaitForExit(600 * 1000)) {
+                Stop-Process -Id $frontendBuild.Id -Force -ErrorAction SilentlyContinue
+                throw "Juice Shop baseline frontend build timed out (600s). Build logs: $frontendStdout / $frontendStderr"
+            }
+            if ($null -ne $frontendBuild.ExitCode -and $frontendBuild.ExitCode -ne 0) {
+                throw "Juice Shop baseline frontend build failed (exit $($frontendBuild.ExitCode)). Build logs: $frontendStdout / $frontendStderr"
+            }
+        }
+
         # Redirect build stdout/stderr to log files so the npm process never blocks
         # on a full pipe buffer when this script is called from a Java ProcessBuilder
         # with inheritIO(). An unredirected synchronous build can deadlock: TypeScript
@@ -141,7 +173,7 @@ if ($SelectedApplications -contains 'JUICE_SHOP' -and -not (Test-ResearchPort 30
         $buildStdout = Join-Path $LogDirectory 'juice-shop-baseline-build.out.log'
         $buildStderr = Join-Path $LogDirectory 'juice-shop-baseline-build.err.log'
         $buildProcess = Start-Process -FilePath $Npm `
-            -ArgumentList @('run', 'build:server', '--silent', '--prefix', (Join-Path $ResearchRoot 'applications\juice-shop-20.3.0')) `
+            -ArgumentList @('run', 'build:server', '--silent', '--prefix', $JuiceRoot) `
             -WorkingDirectory $ResearchRoot `
             -WindowStyle Hidden `
             -RedirectStandardOutput $buildStdout `
@@ -157,6 +189,8 @@ if ($SelectedApplications -contains 'JUICE_SHOP' -and -not (Test-ResearchPort 30
         if ($null -ne $buildProcess.ExitCode -and $buildProcess.ExitCode -ne 0) {
             throw "Juice Shop server build failed (exit $($buildProcess.ExitCode)). Build logs: $buildStdout / $buildStderr"
         }
+    } elseif ($RebuildJuiceShopFrontend) {
+        throw "Pinned Node/npm runtime not found: $Npm"
     }
     Start-Process -FilePath (Join-Path $ResearchRoot 'runtime\node-v26.8.1\node.exe') `
         -ArgumentList 'build\app.js' `
