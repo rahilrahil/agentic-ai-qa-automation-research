@@ -18,6 +18,8 @@ import org.openqa.selenium.remote.Response;
 import org.openqa.selenium.remote.http.ClientConfig;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
@@ -92,6 +94,7 @@ public final class DriverFactory {
 
     ChromeOptions chromeOptions(FrameworkConfig.RuntimeConfig runtime) {
         ChromeOptions options = new ChromeOptions();
+        configureChromeBinary(options, System.getenv("RESEARCH_CHROME_BINARY"));
         // Local Angular/Vue applications can keep subresource connections open
         // after the DOM is usable. NONE returns control immediately; the
         // application page objects enforce the approved readiness wait and
@@ -122,6 +125,19 @@ public final class DriverFactory {
             options.addArguments("--headless=new");
         }
         return options;
+    }
+
+    static void configureChromeBinary(ChromeOptions options, String configuredBinary) {
+        if (configuredBinary == null || configuredBinary.isBlank()) {
+            return;
+        }
+        Path binary = Path.of(configuredBinary).toAbsolutePath().normalize();
+        if (!Files.isRegularFile(binary)) {
+            throw new IllegalArgumentException("Configured Chrome binary does not exist: " + binary);
+        }
+        // Pinning the browser executable prevents an auto-updated system Chrome from
+        // silently changing the frozen browser version between comparison runs.
+        options.setBinary(binary.toString());
     }
 }
 

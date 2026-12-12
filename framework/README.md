@@ -102,6 +102,8 @@ All non-secret runtime configuration is in `src/main/resources/framework.propert
 
 For visible Chrome runs, `runtime.maximize=false` uses the fixed `runtime.windowWidth` and `runtime.windowHeight` viewport. Set `runtime.maximize=true` to call Selenium's browser maximize operation instead. Keep `runtime.headless=false` when you want to watch the browser.
 
+To use a separately installed, version-pinned Chrome executable without changing the system browser, set the optional `RESEARCH_CHROME_BINARY` environment variable to its full `chrome.exe` path. The selected binary must match the Chrome version recorded in `src/main/resources/environment.properties`; the environment manifest still verifies the observed browser and driver versions on startup. Leave the variable unset to use the normal system Chrome installation.
+
 Checkout card values are configuration-owned under `testData.juiceShop.*`. The configured number is synthetic Juice Shop test data and is not written to logs or the user workbook.
 
 ## Comparison matrix approval gate
@@ -130,6 +132,10 @@ Live execution of this 360-entry map is blocked unless `-ResearchMatrixApproved`
 ```
 
 Pass explicit `-ReportPath` and `-SupplementPath` values: the defaults overwrite `artifacts/comparison-matrix-analysis.json`, which holds the superseded legacy analysis. AI-condition records whose provider call failed (for example HTTP 429) carry no diagnosis and measure the API, not the condition: the analyzer warns about them, lists `apiOutcome` in the supplement, and refuses to analyze them when `-RequireAllAiDiagnosed` is passed. Use that switch for any result you intend to report. The report contains per-condition and per-threshold counts, Cochran's Q and ten exact McNemar tests with Holm correction; the CSV is the sanitized run-level supplement.
+
+## Confirmatory study
+
+The clean confirmatory study is driven by `scripts\confirmatory\run-study.ps1` (profile `confirmatory-study`, class `ConfirmatoryStudyIT`). Commands: `PREFLIGHT` (one API call, halts on provider failure), `AUDIT` (runs every candidate action of the selected scenarios against the live app without any AI call), `LOCK` (writes `artifacts/confirmatory/study-manifest.json` and its SHA-256; requires a clean git tree), `RUN` (the confirmatory phase refuses to start unless `-Manifest` matches the live state; resumable), `FIDELITY` and `ANALYZE`. The script runs on the pinned Chrome for Testing build under `runtime\chrome-for-testing`. Plan, decisions and scenario catalogues: `docs/confirmatory-study-plan.md`, `docs/confirmatory-scenarios-petclinic.md`, `docs/confirmatory-scenarios-juice.md`. The pilot dataset is preserved unchanged under `artifacts/historical`.
 
 ## Current research boundary
 

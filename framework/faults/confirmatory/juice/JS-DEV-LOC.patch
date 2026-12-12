@@ -1,0 +1,7 @@
+diff --git a/frontend/src/app/login/login.component.html b/frontend/src/app/login/login.component.html
+index 5575c14a..ac9a9115 100644
+--- a/frontend/src/app/login/login.component.html
++++ b/frontend/src/app/login/login.component.html
+@@ -53 +53 @@
+-        id="loginButton"
++        id="loginSubmit"

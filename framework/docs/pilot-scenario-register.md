@@ -16,3 +16,14 @@ These records are separated from the development register and from held-out data
 | PILOT-JUICESHOP-REGRESSION-SEARCH-BANANA-001 | Juice Shop | Banana search | GENUINE_REGRESSION | JUICE-REGRESSION-SEARCH-BANANA-001 |
 
 All 10 records are retained for the pilot by the researcher decision on 27 November 2026: all five OrangeHRM candidates and all five Juice Shop candidates. They remain pilot candidates, not held-out data. Scenario membership, repeat count and analysis settings must still be frozen in the documented pre-held-out freeze step.
+
+## Juice Shop locator-to-timing reset invariant — 12 December 2026
+
+When `JUICE-LOCATOR-SEARCH-APPLE-001` is reset, restoring the source template
+alone is insufficient because the browser uses the compiled frontend bundle.
+The reset must rebuild the clean frontend bundle before starting the baseline
+service or running a later scenario. `PilotCandidateSteps.reset()` and
+`start-research-apps.ps1 -RebuildJuiceShopFrontend` now enforce this sequence.
+The adjacent locator-then-timing B1 lifecycle check passed; the historical 60
+timing matrix entries remain invalid for timing analysis pending corrected
+matrix execution.

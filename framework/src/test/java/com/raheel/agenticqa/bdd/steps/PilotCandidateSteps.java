@@ -842,6 +842,7 @@ public final class PilotCandidateSteps {
     }
 
     private void reset(ApplicationUnderTest app) {
+        String activeFaultId = faultId;
         String stopScript = switch (app) {
             case ORANGE_HRM -> "stop-orangehrm-service.ps1";
             case JUICE_SHOP -> "stop-juice-shop-service.ps1";
@@ -861,7 +862,12 @@ public final class PilotCandidateSteps {
             // application restart or baseline smoke check fails.
             faultId = null;
         }
-        restart(app);
+        // A locator fault is compiled into Juice Shop's generated SPA assets.
+        // Reverting its source patch alone leaves the faulty bundle in dist and
+        // contaminates a following scenario, so rebuild the clean bundle first.
+        boolean rebuildJuiceShopFrontend = app == ApplicationUnderTest.JUICE_SHOP
+                && "JUICE-LOCATOR-SEARCH-APPLE-001".equals(activeFaultId);
+        restart(app, rebuildJuiceShopFrontend);
         resetVerified = true;
     }
 
@@ -969,7 +975,15 @@ public final class PilotCandidateSteps {
     }
 
     private void restart(ApplicationUnderTest app) {
-        invoke("..\\start-research-apps.ps1");
+        restart(app, false);
+    }
+
+    private void restart(ApplicationUnderTest app, boolean rebuildJuiceShopFrontend) {
+        if (rebuildJuiceShopFrontend) {
+            invoke("..\\start-research-apps.ps1", "-RebuildJuiceShopFrontend");
+        } else {
+            invoke("..\\start-research-apps.ps1");
+        }
         // A service restart invalidates the old browser's page/session state.
         // Create a fresh driver before performing DOM-level baseline verification.
         drivers.quit();

@@ -1,0 +1,6 @@
+diff --git a/routes/search.ts b/routes/search.ts
+index dea78dbc..6ec5b948 100644
+--- a/routes/search.ts
++++ b/routes/search.ts
+@@ -66,0 +67 @@ export function searchProducts () {
++          products[i].price = Math.round(products[i].price)

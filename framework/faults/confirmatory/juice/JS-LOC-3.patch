@@ -1,0 +1,7 @@
+diff --git a/frontend/src/app/product/product.component.html b/frontend/src/app/product/product.component.html
+index 91772075..985e2b63 100644
+--- a/frontend/src/app/product/product.component.html
++++ b/frontend/src/app/product/product.component.html
+@@ -58 +58 @@
+-        aria-label="{{ 'ADD_BASKET' | translate }}"
++        aria-label="{{ product.id === 1 ? 'Add to cart' : ('ADD_BASKET' | translate) }}"

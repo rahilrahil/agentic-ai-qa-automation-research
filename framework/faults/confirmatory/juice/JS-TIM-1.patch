@@ -1,0 +1,9 @@
+diff --git a/routes/search.ts b/routes/search.ts
+index dea78dbc..ef19ca6d 100644
+--- a/routes/search.ts
++++ b/routes/search.ts
+@@ -20 +20 @@ export function searchProducts () {
+-  return (req: Request, res: Response, next: NextFunction) => {
++  return async (req: Request, res: Response, next: NextFunction) => {
+@@ -22,0 +23 @@ export function searchProducts () {
++    await new Promise(resolve => setTimeout(resolve, 8000))

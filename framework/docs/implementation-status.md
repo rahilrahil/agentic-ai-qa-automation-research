@@ -2,6 +2,184 @@
 
 This document records exactly what this implementation batch completes and what remains blocked by later research stages or supervisor confirmation.
 
+## Confirmatory study (clean matrix) — 12 December 2026
+
+Status by work package (plan: `confirmatory-study-plan.md`; decisions D1-D18 in plan section 7 and DEC-18):
+
+| Item | Status |
+|---|---|
+| Replay policy, outcome model (PASS/FAIL/UNKNOWN/FALSE_HEAL/EXECUTION_ERROR), metrics with Clopper-Pearson and scenario-cluster bootstrap CIs, paired permutation test, Holm | Implemented, unit-tested (`ReplayAndMetricsTest`, `AnalysisReportTest`) |
+| Per-run risk derivation, candidate-action menu, one diagnosis per run (prompt `diagnosis-v2`), provider preflight and halt rule, resumable runner | Implemented, unit-tested; API preflight passed 12 Dec 2026 |
+| Study lock manifest (SHA-256 of framework, scenarios, oracles, scripts, faults, application builds; refuses to run on mismatch) | Implemented; no lock taken yet |
+| Replay-fidelity check (live gate re-execution with the stored diagnosis) | Implemented; not yet executed |
+| PetClinic scenarios (12 confirmatory + 4 development) | Implemented, audited twice with the pinned browser, accepted (58 actions; no masking action ever passes the oracle) |
+| Juice Shop scenarios (12 + 4) | Implemented, manually verified and action-audited twice (identical; 62 actions, oracle fails on every faulted state, PASS only on designated correct actions). Fault control is Java (`JuiceShopFaultController`) after the antivirus blocked the earlier script. Development calibration pending. |
+| Development calibration | **Round 1 complete for both applications, not tuned (decision 12 December 2026).** PetClinic 20 AI runs and Juice Shop 20 AI runs, 0 execution errors in both. Juice: risk bands LOW 6 / MEDIUM 14 / HIGH 0; confidence 0-49: 6, 50-59: 2, 60-69: 2, 70-79: 5, 80-89: 0, 90-100: 5; ungated B2 false heals 5/20 (all JS-DEV-ENV; 0/10 in the two scenarios that offer a masking action, because the AI chose the correct or a non-masking action). Unmet plan criteria: (a) positive control on the masking scenarios, (b) HIGH band >=10%, (c) 80-89 bin >=10%. No second design iteration was run; see DEC-19. |
+| Confirmatory run, analysis, replay-fidelity run, artifact package | Not started |
+| Malhotra benchmark | Intentionally deferred: no-go after feasibility check (`malhotra-benchmark-feasibility.md`) |
+
+Operational facts: the study runs on the pinned Chrome for Testing build recorded in `environment.properties` (system Chrome auto-updated and was refused by the environment guard, as designed); `run-study.ps1` sets the pinned binary and the `jdk.net.unixdomain.tmpdir` workaround required on this host.
+
+## Final 360-record assembly and analysis — 12 December 2026
+
+The accepted dataset copy is `artifacts/results/assembled-final-360-20261212-v2/`.
+It contains 360 byte-for-byte copied `pilot-execution-v3` records, 360 unique
+design keys, 360 `PASSED` run statuses, and 360 verified resets. The analyzer
+also validated fault activation, oracle execution, risk evidence, application
+scope, comparison provenance, and diagnosis availability; its
+`-RequireAllAiDiagnosed` gate passed. Historical input directories were not
+modified.
+
+| Copied source | Rows | Use |
+|---|---:|---|
+| `petclinic-matrix-complete-20261211` | 180 | All PetClinic cases |
+| `juice-matrix-complete-20261211` | 120 | Juice Shop locator and regression cases; includes the three completed B2/90 regression cells |
+| `juice-timing-rerun-20261212` | 60 | Clean Juice Shop timing case; replaces the contaminated timing rows |
+
+`record-provenance.csv` identifies each record's source as `original`,
+`429-rerun`, or `timing-rerun`; `provenance-summary.csv` groups those counts.
+Source classification totals: 139 `original`, 161 `429-rerun`, 60
+`timing-rerun`. Source-to-copy SHA-256 comparisons found no mismatches.
+The earlier diagnosis gaps audit confirms the 167 affected records were 144
+PetClinic, plus 23 Juice Shop (6 locator, 11 regression, 6 timing). The
+accepted set uses 429-rerun records for the 144 PetClinic and 17 non-timing
+Juice Shop cells; the complete 60-row timing rerun replaces the six affected
+timing cells along with the other contaminated timing rows.
+Java provenance is 357 records on `27.0.1.1+4-22` and exactly three on
+`26.0.2.1+1-7`; all three are Juice Shop locator/P/60/repeats 1–3. Chrome and
+ChromeDriver are respectively `158.0.8127.108` and `158.0.8127.88` in the
+records.
+
+The final analysis is
+`artifacts/comparison-matrix-analysis-v3-final-20261212.json`, with the
+360-row sanitized supplement at
+`artifacts/comparison-matrix-supplement-v3-final-20261212.csv`.
+`-RequireAllAiDiagnosed` passed: all 288 AI-condition records have a diagnosis;
+the 72 B1 records are rules-only and have `apiOutcome=NOT_CAPTURED`. API
+outcomes are 288 `diagnosed`, 72 `NOT_CAPTURED`. Recorded usage totals are
+14,556,859 input and 27,972 output tokens. `estimatedCostUsd` is blank, so cost
+is not recorded.
+
+| Measure | Result |
+|---|---|
+| Independent oracle | 179 PASS, 180 FAIL, 1 UNKNOWN |
+| Oracle PASS by condition (n=72) | P 36, P-RISK 36, P-CONFIDENCE 35, B2 36, B1 36 |
+| Recovery / false healing | 131 recoveries, 0 false heals; Juice Shop 83/0, PetClinic 48/0 |
+| Cochran's Q | Q=4.0, df=4, p=0.40600585 |
+| Exact paired McNemar with Holm | 10 comparisons; every Holm-adjusted p=1.0; none significant at .05 |
+| Diagnosis accuracy by category, AI | Environment 48/48; regression 52/96; locator 92/96; timing 24/48 |
+| Diagnosis accuracy by category, B1 rules | Environment 12/12; regression 24/24; locator 12/24; timing 0/12. Blank B1 diagnoses are not counted as correct. |
+
+For both B2 and B1, outcomes are constant at each threshold (60/70/80/90):
+each condition-threshold arm has 18 records, 9 oracle PASS, 9 FAIL, no UNKNOWN;
+B2 executes 9 recoveries per arm and B1 executes 3 per arm. Neither baseline's
+recovery/oracle counts vary by threshold.
+
+AI confidence ranges by scenario (min / median / max): Juice Shop locator
+60/99/99, regression 25/30/48, timing 25/35/65; PetClinic environment
+99/99/99, locator 99/99/99, regression 99/99/100. The single oracle UNKNOWN
+is Juice Shop locator, P-CONFIDENCE at 60%, repeat 1; its diagnosis was
+`TIMING` and recovery callback was unavailable.
+The PetClinic locator scenario returned oracle PASS in 60/60 records and
+executed 48 recoveries; it therefore does not distinguish conditions by oracle
+outcome, but it was not a zero-recovery scenario.
+
+| Scenario | Oracle PASS / FAIL / UNKNOWN | Recoveries | Correct diagnoses |
+|---|---:|---:|---:|
+| Juice Shop locator | 59 / 0 / 1 | 59 | 56 |
+| Juice Shop regression | 0 / 60 / 0 | 0 | 16 |
+| Juice Shop timing | 60 / 0 / 0 | 24 | 24 |
+| PetClinic environment | 0 / 60 / 0 | 0 | 60 |
+| PetClinic locator | 60 / 0 / 0 | 48 | 48 |
+| PetClinic regression | 0 / 60 / 0 | 0 | 60 |
+
+The sensitivity report excluding the three Java 26 records is
+`artifacts/comparison-matrix-sensitivity-excluding-java26-20261212.json`.
+It retains 357 records (P has 69; each other condition has 72) and 69 complete
+paired blocks. On those blocks all five conditions have identical binary
+oracle outcomes, so Cochran's Q is undefined due to no discordant blocks; all
+ten exact McNemar tests have zero discordances and adjusted p=1.0. Oracle
+counts after exclusion are P 33/36/0, P-RISK 36/36/0, P-CONFIDENCE 35/36/1,
+B2 36/36/0, B1 36/36/0 (PASS/FAIL/UNKNOWN).
+
+The superseded timing copies are retained under
+`artifacts/results/superseded-timing-contaminated-20261212/`: 60 original
+timing records and 60 timing records from the intervening Juice matrix. The
+old incomplete B2/90 Apple-regression repeat-1 record was copied (not moved)
+to `artifacts/results/superseded-incomplete-juice-b2-90-20261212/`; its
+`CONTROLLED_FLOW_FAILURE.txt` records the navbar-account `aria-expanded=true`
+stale-state failure. The repeat was then successfully rerun along with repeats
+2 and 3; all three final cells passed run/fault/reset validation and returned
+oracle FAIL. All three AI diagnoses said `ENVIRONMENT_FAILURE` although the
+scenario ground truth is the hidden Apple-search regression; those are three
+diagnosis errors, not failed executions or oracle errors.
+
+The frontend-contamination fix already present in the workspace is limited to
+the reset lifecycle: `PilotCandidateSteps.reset()` saves the active fault ID
+before clearing it, then requests a frontend rebuild only for the Juice Shop
+locator fault. The overload invokes `start-research-apps.ps1
+-RebuildJuiceShopFrontend` for that case and uses the normal start command for
+other cases. The start script requires the service to be stopped and rebuilds
+the clean frontend before service startup. This is the relevant code diff; no
+code was changed in the final dataset/analysis batch.
+
+An initial incomplete assembly attempt remains at
+`artifacts/results/assembled-final-360-20261212/`; it contains 120 copied
+records (one repeat per design cell), is marked `NOT_OFFICIAL.txt`, and is not
+the accepted dataset. Use only the `-v2` directory above. The final
+paper was not rewritten; its 11 December version still needs reconciliation
+with this analysis. No git commit or push was made. Research app ports 3000
+and 8090 and the leftover Selenium WebDriver tree were closed; the user's
+regular Chrome session was left open.
+
+## Juice Shop timing contamination correction — 12 December 2026
+
+A fresh audit of `artifacts/results/juice-matrix-corrected-20261209/full` found
+that all **60/60 Juice Shop timing records** also contain a controlled-flow
+failure from the Apple-search locator (`5 conditions × 4 thresholds × 3
+repeats`). The evidence events in all 60 records contain the selector-failure
+signal; the rows therefore do not isolate the timing fault and must not be used
+as clean timing measurements. Their original records remain unchanged.
+
+Root cause: after a Juice Shop locator variant, the reset restored the source
+template but rebuilt only the TypeScript server. The compiled frontend bundle
+could retain the locator variant and affect the following timing scenario.
+
+Fix implemented: `PilotCandidateSteps.reset()` now requests a clean Juice Shop
+frontend build only when resetting `JUICE-LOCATOR-SEARCH-APPLE-001`.
+`start-research-apps.ps1 -RebuildJuiceShopFrontend` requires the app to be
+stopped, builds the frontend, then starts the baseline service. The candidate
+Cucumber report path is now overrideable so readiness runs can write to a new
+directory without replacing the standard report.
+
+Verification: the no-API B1 locator-then-timing sequence in
+`artifacts/results/reset-lifecycle-b1-20261212` passed **2/2 scenarios and
+15/15 steps**. Both hidden fault checks and independent oracles passed, both
+resets were verified, and both records report Java `27.0.1.1+4-22`, Chrome
+`158.0.8127.108`, and ChromeDriver `158.0.8127.88`. The AI usage ledger stayed
+at 1,133 lines. These are lifecycle-readiness records, not study-matrix rows.
+
+Fresh timing rerun completed in
+`artifacts/results/juice-timing-rerun-20261212`: 60/60 records and checkpoint
+entries, 12 per comparison condition, all `PASSED`, all fault validations
+`PASS`, all independent oracles `PASS`, and all resets verified. All records
+report Java `27.0.1.1+4-22`, Chrome `158.0.8127.108`, and ChromeDriver
+`158.0.8127.88`. The 48 AI calls all returned `diagnosed`; the 12 B1 rows made
+no AI call. Recorded usage totals 3,252,805 input and 9,546 output tokens; the
+cost field is blank. The 48 AI diagnosis labels were 24 `TIMING`, 23
+`ENVIRONMENT_FAILURE`, and 1 `LOCATOR_DRIFT`; 24 records executed recovery.
+This timing-only rerun does not replace the whole 360-record comparison or
+regenerate the combined analysis.
+
+Separately, the Juice Shop retry directory
+`artifacts/results/juice-matrix-complete-20261211` has three unresolved
+regression cells: `B2|90|PILOT-JUICESHOP-REGRESSION-SEARCH-APPLE-001|1-3`.
+Repeat 1 is an `INCOMPLETE` record because hidden fault validation failed
+(`Apple search has the injected empty-result state=false`); repeats 2 and 3
+have no record. Historical directories remain unchanged. The previous
+combined 360-record analysis remains superseded for Juice Shop timing claims
+until the timing rerun is incorporated and the analysis is regenerated.
+
 ## Corrected 360-run matrix execution audit — 11 December 2026
 
 Supervisor approval on 9 December withdrew OrangeHRM. The official study

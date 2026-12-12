@@ -1,0 +1,7 @@
+diff --git a/frontend/src/app/purchase-basket/purchase-basket.component.html b/frontend/src/app/purchase-basket/purchase-basket.component.html
+index 605f6b77..0895cbf3 100644
+--- a/frontend/src/app/purchase-basket/purchase-basket.component.html
++++ b/frontend/src/app/purchase-basket/purchase-basket.component.html
+@@ -45 +45 @@
+-      <mat-cell *matCellDef="let element" class="cell-initial-font"> {{element.price}}&curren;</mat-cell>
++      <mat-cell *matCellDef="let element" class="cell-initial-font"> {{element.price * 2}}&curren;</mat-cell>

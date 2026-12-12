@@ -1,0 +1,7 @@
+diff --git a/frontend/src/app/navbar/navbar.component.html b/frontend/src/app/navbar/navbar.component.html
+index 4fcd40fc..4dd549d0 100644
+--- a/frontend/src/app/navbar/navbar.component.html
++++ b/frontend/src/app/navbar/navbar.component.html
+@@ -24 +24 @@
+-      <app-mat-search-bar #searchControl id="searchQuery" (onEnter)="search(searchControl.value)"
++      <app-mat-search-bar #searchControl id="productSearchArea" (onEnter)="search(searchControl.value)"

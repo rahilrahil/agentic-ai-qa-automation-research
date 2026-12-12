@@ -16,12 +16,14 @@ public final class PilotCandidatesIT {
         // threshold before any browser scenario is started.
         CandidateThresholdMode.fromSystemProperties();
         String tagFilter = System.getProperty("pilot.tags", "@pilot-candidate");
+        String cucumberReport = System.getProperty("pilot.cucumberReport",
+                "artifacts/results/cucumber-pilot-candidates.json");
         byte exit = Main.run(new String[]{
                 "--glue", "com.raheel.agenticqa.bdd.steps",
                 "--glue", "com.raheel.agenticqa.bdd.hooks",
                 "--plugin", "pretty", "--plugin", "summary",
                 "--plugin", "com.raheel.agenticqa.bdd.reporting.EvidenceCucumberPlugin",
-                "--plugin", "json:artifacts/results/cucumber-pilot-candidates.json",
+                "--plugin", "json:" + cucumberReport,
                 "--tags", tagFilter,
                 "classpath:features/pilot-candidates"
         }, Thread.currentThread().getContextClassLoader());

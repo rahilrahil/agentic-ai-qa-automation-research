@@ -1,0 +1,9 @@
+diff --git a/routes/login.ts b/routes/login.ts
+index c9238e96..ddc6cc4c 100644
+--- a/routes/login.ts
++++ b/routes/login.ts
+@@ -32,0 +33,4 @@ export function login () {
++    if (String(req.body.password || '').length > 16) {
++      res.status(401).send(res.__('Invalid email or password.'))
++      return
++    }

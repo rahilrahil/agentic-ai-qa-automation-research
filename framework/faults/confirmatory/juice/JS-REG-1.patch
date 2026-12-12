@@ -1,0 +1,8 @@
+diff --git a/frontend/src/app/search-result/search-result.component.ts b/frontend/src/app/search-result/search-result.component.ts
+index 9ca99a2e..06248151 100644
+--- a/frontend/src/app/search-result/search-result.component.ts
++++ b/frontend/src/app/search-result/search-result.component.ts
+@@ -145,0 +146,3 @@ export class SearchResultComponent implements OnDestroy, AfterViewInit {
++      if (queryParam.toLowerCase().includes('apple')) {
++        this.dataSource.filter = 'zzzz-no-product'
++      }
